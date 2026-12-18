@@ -1,0 +1,84 @@
+# Pulihkan cadangan ke project Supabase BARU (mis. bila project lama terhapus/rusak).
+# Jalankan manual dari tab Actions. Isi dulu secret project tujuan:
+#   RESTORE_DB_URL, RESTORE_SUPABASE_URL, RESTORE_SERVICE_ROLE_KEY
+# Menolak jalan bila tujuannya project production atau project yang sudah berisi data RT.
+name: Pulihkan cadangan
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run:
+        description: 'ID run "Cadangan data" yang dipulihkan (angka di URL run)'
+        required: true
+      files_run:
+        description: 'ID run cadangan "-lengkap" untuk berkas (kosongkan bila run di atas sudah lengkap)'
+        required: false
+      confirm:
+        description: 'Ketik reference ID project tujuan untuk konfirmasi'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: restore
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Periksa tujuan
+        env:
+          TARGET_SUPABASE_URL: ${{ secrets.RESTORE_SUPABASE_URL }}
+          TARGET_DB_URL: ${{ secrets.RESTORE_DB_URL }}
+          PROD_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          CONFIRM: ${{ inputs.confirm }}
+          BACKUP_RUN: ${{ inputs.backup_run }}
+          FILES_RUN: ${{ inputs.files_run }}
+        run: |
+          [[ "$BACKUP_RUN" =~ ^[0-9]+$ ]] || { echo "::error::ID run cadangan harus angka"; exit 1; }
+          [[ -z "$FILES_RUN" || "$FILES_RUN" =~ ^[0-9]+$ ]] || { echo "::error::ID run berkas harus angka"; exit 1; }
+          ref=$(sed -E 's#^https://([a-z0-9]+)\.supabase\.co/?$#\1#' <<<"$TARGET_SUPABASE_URL")
+          [ -n "$TARGET_SUPABASE_URL" ] && [ "$ref" != "$TARGET_SUPABASE_URL" ] || { echo "::error::Secret RESTORE_SUPABASE_URL belum diisi atau formatnya bukan https://<ref>.supabase.co"; exit 1; }
+          prod=$(sed -E 's#^https://([a-z0-9]+)\.supabase\.co/?$#\1#' <<<"$PROD_SUPABASE_URL")
+          [ -n "$PROD_SUPABASE_URL" ] || { echo "::error::Secret SUPABASE_URL (production) belum diisi"; exit 1; }
+          [ "$ref" != "$prod" ] && [[ "$TARGET_DB_URL" != *"$prod"* ]] || { echo "::error::Tujuan pemulihan adalah project production. Buat project baru dulu."; exit 1; }
+          [[ "$TARGET_DB_URL" == *"$ref"* ]] || { echo "::error::RESTORE_DB_URL dan RESTORE_SUPABASE_URL bukan project yang sama"; exit 1; }
+          [ "$CONFIRM" = "$ref" ] || { echo "::error::Konfirmasi tidak cocok dengan project tujuan"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.backup_run }}
+          github-token: ${{ github.token }}
+          pattern: wargaku-*
+          path: in/db
+          merge-multiple: true
+      - if: inputs.files_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.files_run }}
+          github-token: ${{ github.token }}
+          pattern: wargaku-*-lengkap
+          path: in/files
+          merge-multiple: true
+      - name: Pulihkan
+        env:
+          TARGET_DB_URL: ${{ secrets.RESTORE_DB_URL }}
+          TARGET_SUPABASE_URL: ${{ secrets.RESTORE_SUPABASE_URL }}
+          TARGET_SERVICE_ROLE_KEY: ${{ secrets.RESTORE_SERVICE_ROLE_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          db=$(ls in/db/*.enc | head -n1)
+          files=$(ls in/files/*.enc 2>/dev/null | head -n1 || true)
+          bash scripts/backup/restore.sh "$db" ${files:+"$files"}

@@ -22,6 +22,11 @@ build/
 *.pem
 *.key
 
+# Cadangan data (berisi data warga, walau terenkripsi)
+backups/
+*.tar.gz.enc
+*.tar.gz.enc.part
+
 # Supabase CLI (lokal)
 supabase/.temp/
 supabase/.branches/

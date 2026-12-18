@@ -122,6 +122,48 @@ GitHub Actions (`.github/workflows/db-tests.yml`) menjalankannya otomatis saat m
 
 Saat menambah tabel, kebijakan, atau RPC baru, tambahkan ujinya di file yang sesuai (data contoh ada di `tests.seed()` pada `000_setup.test.sql`).
 
+## Cadangan & pemulihan
+
+Paket gratis Supabase tidak menyediakan cadangan yang bisa diunduh, jadi WargaKu mencadangkan dirinya sendiri lewat GitHub Actions (`.github/workflows/backup.yml`):
+
+| Jadwal | Isi | Nama artifact |
+|---|---|---|
+| Setiap hari 02.00 WIB | Database: akun, warga, KK, surat, iuran, kas, pengaduan, log audit | `wargaku-<tanggal>-database` |
+| Setiap Minggu 02.30 WIB | Database + semua berkas Storage (foto, bukti bayar, lampiran, kop surat) | `wargaku-<tanggal>-lengkap` |
+
+Artifact disimpan 35 hari. **Repo ini publik**, jadi setiap cadangan dienkripsi (AES-256-GCM, kunci diturunkan dari kata sandi cadangan dengan scrypt) sebelum diunggah. Log workflow hanya berisi jumlah dan ukuran, tanpa isi data.
+
+**Menyiapkan (sekali):**
+
+1. Pasang GitHub CLI dan login (`gh auth login`), lalu pastikan project sudah di-link (`npx supabase link`).
+2. Jalankan sendiri di terminal:
+
+   ```bash
+   bash scripts/backup/setup-backup.sh
+   ```
+
+   Skrip menanyakan connection string *Session pooler* (Dashboard → Connect, lengkap dengan kata sandi database) dan `service_role` key, lalu menyimpannya sebagai secret GitHub. Pada pemakaian pertama skrip membuat **kata sandi cadangan** dan menampilkannya sekali. Simpan di pengelola kata sandi milik Ketua RT: tanpa kata sandi itu cadangan tidak bisa dibuka, dan jangan dikirim lewat chat.
+3. Uji sekali: `gh workflow run backup.yml`, lalu periksa tab Actions.
+
+GitHub menonaktifkan jadwal workflow di repo publik yang 60 hari tidak ada aktivitas (ada email pemberitahuan). Aktifkan lagi dari tab Actions bila itu terjadi.
+
+**Membuka cadangan di komputer sendiri** (mis. untuk memeriksa isinya):
+
+```bash
+node scripts/backup/crypt.mjs decrypt wargaku-….tar.gz.enc cadangan.tar.gz
+```
+
+Isinya: `data.sql` (data), `schema.sql` (struktur saat itu, untuk rujukan), `roles.sql`, `INFO.txt`, dan untuk cadangan lengkap folder `storage/` beserta `manifest.json` (sha256 tiap berkas). Hapus hasil dekripsi setelah selesai karena berisi NIK dan No. KK.
+
+**Memulihkan ke project baru** (bila project lama terhapus atau rusak):
+
+1. Buat project Supabase baru, lalu jalankan `bash scripts/backup/setup-backup.sh --restore` untuk menyimpan secret project tujuan.
+2. Di tab Actions jalankan **Pulihkan cadangan**: isi ID run cadangan harian terbaru, ID run cadangan `-lengkap` terbaru untuk berkas, dan reference ID project tujuan sebagai konfirmasi. Workflow menolak jalan bila tujuannya project production atau project yang sudah berisi data RT.
+3. Urutan pemulihan: struktur dari migration (`db push`), lalu data dengan pemicu dimatikan (notifikasi dan log audit tidak berulang), lalu berkas, lalu pemilik berkas.
+4. Setelah pulih: atur Auth (Site URL, redirect, SMTP) seperti langkah 1, deploy Edge Function (langkah 3 dan `bash scripts/setup-push.sh`; HP perlu mengaktifkan notifikasi lagi), ganti env Vercel ke project baru, lalu `npx supabase link` ke project baru dan jalankan `setup-backup.sh` lagi.
+
+Berkas yang diunggah setelah cadangan `-lengkap` terakhir belum ikut pulih (datanya ada, gambarnya belum). Jalankan cadangan manual dengan berkas sebelum perubahan besar.
+
 ## Aturan penting yang ditegakkan di database
 
 - Upload bukti transfer hanya membuat pembayaran `pending`; trigger menolak nominal yang melebihi sisa tagihan (termasuk pembayaran lain yang masih menunggu). Verifikasi Bendahara/Ketua berjalan atomik: tagihan, satu transaksi kas, audit, dan notifikasi dalam satu transaksi; verifikasi ulang ditolak.

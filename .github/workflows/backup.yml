@@ -1,0 +1,61 @@
+# Cadangan otomatis WargaKu, terenkripsi sebelum disimpan sebagai artifact.
+# - Setiap hari 02.00 WIB: database (akun, warga, surat, iuran, kas, …).
+# - Setiap Minggu 02.30 WIB: database + semua berkas Storage (foto, bukti bayar, lampiran).
+# Repo ini publik: artifact bisa diunduh siapa pun, jadi isinya hanya berkas .enc
+# (AES-256-GCM, kunci dari BACKUP_PASSPHRASE) dan log tidak memuat isi data.
+# Secret: SUPABASE_DB_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, BACKUP_PASSPHRASE
+# (isi dengan: bash scripts/backup/setup-backup.sh).
+name: Cadangan data
+
+on:
+  schedule:
+    - cron: '0 19 * * *'
+    - cron: '30 19 * * 6'
+  workflow_dispatch:
+    inputs:
+      files:
+        description: 'Ikutkan berkas Storage (foto, bukti bayar, lampiran)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - run: npm ci --ignore-scripts
+      - name: Buat cadangan terenkripsi
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          WITH_FILES: ${{ (github.event_name == 'workflow_dispatch' && inputs.files) || github.event.schedule == '30 19 * * 6' }}
+        run: |
+          for v in SUPABASE_DB_URL BACKUP_PASSPHRASE; do
+            [ -n "${!v}" ] || { echo "::error::Secret $v belum diisi (bash scripts/backup/setup-backup.sh)"; exit 1; }
+          done
+          bash scripts/backup/backup.sh out $([ "$WITH_FILES" = true ] && echo --files)
+          echo "NAME=$(basename out/*.enc .tar.gz.enc)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: out/*.enc
+          retention-days: 35
+          compression-level: 0
+          if-no-files-found: error
