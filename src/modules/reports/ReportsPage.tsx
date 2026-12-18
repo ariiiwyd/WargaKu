@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CalendarDays, FileSpreadsheet, FileText, MessageSquareWarning, Printer, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { CalendarDays, FileDown, FileSpreadsheet, FileText, MessageSquareWarning, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { CountUp, Meter, usePageEnter, useToast } from '@/motion';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button, Card, CardHeader, Select } from '@/components/ui/primitives';
@@ -11,6 +11,7 @@ import { cashByMonth, useDatabase, useLookups, useMe } from '@/hooks/useData';
 import { can } from '@/app/permissions';
 import { age, dateLong, dateShort, rupiah } from '@/lib/format';
 import { exportMultiXlsx } from '@/services/export.service';
+import { ReportPdfDialog } from './ReportPdfDialog';
 
 export function ReportsPage() {
   const db = useDatabase();
@@ -21,6 +22,7 @@ export function ReportsPage() {
   const ref = useRef<HTMLDivElement>(null);
   usePageEnter(ref);
   const [months, setMonths] = useState(6);
+  const [pdf, setPdf] = useState(false);
   const fin = can(me.role, 'reports.finance');
   const showFinance = can(me.role, 'cash.view');
 
@@ -76,7 +78,7 @@ export function ReportsPage() {
   return (
     <div ref={ref}>
       <PageHeader title="Laporan" description={`Rekap data RT ${db.neighborhood.rt_number} per ${dateLong(new Date())}. Total di laporan dihitung langsung dari data sumber.`}
-        actions={<><Button variant="secondary" icon={Printer} onClick={() => window.print()} className="no-print">Cetak / PDF</Button><Button icon={FileSpreadsheet} onClick={doExport} className="no-print">Ekspor Excel</Button></>} />
+        actions={<><Button variant="secondary" icon={FileDown} onClick={() => setPdf(true)} className="no-print">Unduh PDF</Button><Button icon={FileSpreadsheet} onClick={doExport} className="no-print">Ekspor Excel</Button></>} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi icon={Users} label="Warga aktif" value={r.active.length} sub={`${r.households} KK · ${r.houses} rumah`} />
@@ -190,6 +192,7 @@ export function ReportsPage() {
           </Card>
         ) : null}
       </div>
+      <ReportPdfDialog open={pdf} onClose={() => setPdf(false)} />
     </div>
   );
 }

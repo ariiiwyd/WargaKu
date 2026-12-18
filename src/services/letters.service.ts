@@ -4,12 +4,12 @@ import { dateLong } from '@/lib/format';
 import { signedUrl } from '@/lib/supabase';
 
 type Pdf = InstanceType<typeof import('jspdf').jsPDF>;
-type Letterhead = { data: string; format: 'PNG' | 'JPEG' } | null;
+export type Letterhead = { data: string; format: 'PNG' | 'JPEG' } | null;
 
 const W = 210, M = 22;
 
 /** Unduh gambar kop RT (bila ada) sebagai data URL untuk jsPDF. */
-async function loadLetterhead(rt: Neighborhood): Promise<Letterhead> {
+export async function loadLetterhead(rt: Neighborhood): Promise<Letterhead> {
   if (!rt.letterhead_path) return null;
   try {
     const res = await fetch(await signedUrl('letterheads', rt.letterhead_path));
@@ -28,7 +28,7 @@ async function loadLetterhead(rt: Neighborhood): Promise<Letterhead> {
 }
 
 /** Gambar kop di bagian atas halaman; kembalikan posisi y di bawah kop. */
-function drawKop(doc: Pdf, rt: Neighborhood, lh: Letterhead): number {
+export function drawKop(doc: Pdf, rt: Neighborhood, lh: Letterhead): number {
   if (lh) {
     // Gambar kop resmi: selebar halaman dikurangi margin 15mm, tinggi maks 45mm.
     const { width, height } = doc.getImageProperties(lh.data);
