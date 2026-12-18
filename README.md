@@ -101,6 +101,27 @@ src/
 supabase/       migrations, seed.sql, functions/invite-user & send-push, config.toml
 ```
 
+## Uji RLS & aturan database
+
+Setiap perubahan migration diuji terhadap aturan akses per peran (114 uji pgTAP di `supabase/tests/database/`):
+
+- `010` isolasi antar-RT, akun tanpa RT, pengguna anonim
+- `020` warga hanya melihat & mengubah data keluarganya (NIK, KK, surat, tagihan, notifikasi)
+- `030` batas wewenang Sekretaris, Bendahara, Pengurus, Ketua RT
+- `040` pembayaran iuran atomik, buku kas tidak bisa diubah/dihapus
+- `050` berkas privat: lampiran surat, foto profil, kop surat
+- `060` notifikasi HP, foto profil, isi surat berversi, pengingat tunggakan, impor warga
+
+Jalankan tanpa Docker (PGlite, Postgres 17 di Node, dengan tiruan schema Supabase di `scripts/db-test/supabase-shim.sql`):
+
+```bash
+npm run test:db
+```
+
+GitHub Actions (`.github/workflows/db-tests.yml`) menjalankannya otomatis saat migration atau uji berubah. File uji yang sama berformat pgTAP standar, jadi bisa juga dijalankan di Supabase lokal ber-Docker dengan `npx supabase start` lalu `npx supabase test db`.
+
+Saat menambah tabel, kebijakan, atau RPC baru, tambahkan ujinya di file yang sesuai (data contoh ada di `tests.seed()` pada `000_setup.test.sql`).
+
 ## Aturan penting yang ditegakkan di database
 
 - Upload bukti transfer hanya membuat pembayaran `pending`; trigger menolak nominal yang melebihi sisa tagihan (termasuk pembayaran lain yang masih menunggu). Verifikasi Bendahara/Ketua berjalan atomik: tagihan, satu transaksi kas, audit, dan notifikasi dalam satu transaksi; verifikasi ulang ditolak.
