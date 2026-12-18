@@ -35,13 +35,13 @@ const ACTION_LABEL: Record<string, string> = {
   insert: 'Menambahkan', update: 'Memperbarui', delete: 'Menghapus', verify_payment: 'Memverifikasi pembayaran',
   reject_payment: 'Menolak pembayaran', record_expense: 'Mencatat pengeluaran', record_income: 'Mencatat pemasukan',
   reverse_transaction: 'Membuat transaksi pembalik', create_invoice: 'Membuat tagihan', cancel_invoice: 'Membatalkan tagihan',
-  publish_announcement: 'Memublikasikan pengumuman', invite_user: 'Membuat akun', reset_mfa: 'Mereset verifikasi 2 langkah', approve_letter: 'Menyetujui surat',
+  publish_announcement: 'Memublikasikan pengumuman', invite_user: 'Membuat akun', reset_mfa: 'Mereset verifikasi 2 langkah', approve_letter: 'Menyetujui surat', send_reminder: 'Mengirim pengingat',
 };
 const TABLE_LABEL: Record<string, string> = {
   residents: 'data warga', households: 'data keluarga', user_memberships: 'keanggotaan/role', dues_types: 'jenis iuran',
   dues_invoices: 'tagihan', dues_payments: 'pembayaran', cash_transactions: 'buku kas', letter_requests: 'permohonan surat',
   announcements: 'pengumuman', complaints: 'pengaduan', neighborhoods: 'identitas RT',
-  letter_types: 'jenis surat', letter_templates: 'isi surat',
+  letter_types: 'jenis surat', letter_templates: 'isi surat', dues_reminders: 'tunggakan iuran',
 };
 
 function describe(action: string, table: string, nd: Row | null): string {
@@ -74,6 +74,7 @@ export async function loadDatabase(userId: string): Promise<Database> {
 
   const housesP = rows(byNid('houses').order('house_number'));
   const templatesP = rows(byNid('letter_templates').order('version'));
+  const remindersP = adm || role === 'bendahara' ? rows(byNid('dues_reminders').order('created_at', { ascending: false }).limit(1000)) : Promise.resolve([] as Row[]);
   const [
     nb, settings, names, mems, profs, hhs, residentsFull, residentsDir, rHist, lTypes, letters, lHist, dTypes, invoices,
     payments, cats, cash, pubCash, anns, reads, notifs, cCats, complaints, cUpd, acts, parts, teams, tMembers, sched,
@@ -197,6 +198,10 @@ export async function loadDatabase(userId: string): Promise<Database> {
       completed_at: (l.completed_at as string) ?? (l.approved_at as string) ?? null, approved_at: (l.approved_at as string) ?? null, history: histBy.get(str(l.id)) ?? [],
     })),
     duesTypes: dTypes.map((t) => ({ id: str(t.id), name: str(t.name), description: str(t.description), amount: num(t.amount), billing_period: t.billing_period as never, billing_unit: t.billing_unit === 'kk' ? 'kk' : 'rumah', is_active: !!t.is_active })),
+    reminders: (await remindersP).map((r) => ({
+      id: str(r.id), household_id: str(r.household_id), channel: r.channel === 'whatsapp' ? 'whatsapp' : 'app', invoice_count: num(r.invoice_count),
+      total_amount: num(r.total_amount), sent_by: str(r.sent_by), created_at: str(r.created_at),
+    })),
     invoices: invoices.map((i) => ({
       id: str(i.id), household_id: str(i.household_id), house_id: (i.house_id as string) ?? null, dues_type_id: str(i.dues_type_id), invoice_number: str(i.invoice_number),
       period_month: (i.period_month as number) ?? null, period_year: num(i.period_year), amount: num(i.amount), paid_amount: num(i.paid_amount),

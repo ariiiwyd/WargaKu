@@ -14,12 +14,14 @@ import { cashSummary, useDatabase, useLookups, useMe } from '@/hooks/useData';
 import { useChartColors } from '@/components/charts/useChartColors';
 import { actions } from '@/stores/db.store';
 import { can } from '@/app/permissions';
+import { arrearsList, isOverdue } from '@/lib/arrears';
+import { ArrearsTab } from './ArrearsTab';
 import { dateShort, dateTime, jakartaParts, MONTHS, period, relative, rupiah, todayISO } from '@/lib/format';
 import { prepareProof, type PreparedFile } from '@/lib/image';
 import { signedUrl } from '@/lib/supabase';
 import type { Invoice, PaymentMethod } from '@/types/models';
 
-type TabKey = 'tagihan' | 'verifikasi' | 'kas' | 'jenis';
+type TabKey = 'tagihan' | 'tunggakan' | 'verifikasi' | 'kas' | 'jenis';
 /** Kategori yang terisi otomatis oleh sistem, tidak dipilih manual. */
 const AUTO_CATS = ['Iuran Warga', 'Saldo Awal'];
 
@@ -41,9 +43,11 @@ function AdminDues() {
   const [cashForm, setCashForm] = useState<null | 'income' | 'expense'>(null);
   const sum = cashSummary(db);
   const pending = db.payments.filter((p) => p.status === 'pending');
+  const arrears = useMemo(() => arrearsList(db).length, [db]);
 
   const tabs = [
     { value: 'tagihan' as const, label: 'Tagihan' },
+    { value: 'tunggakan' as const, label: 'Tunggakan', count: arrears },
     ...(verify ? [{ value: 'verifikasi' as const, label: 'Verifikasi', count: pending.length }] : []),
     ...(can(me.role, 'cash.view') ? [{ value: 'kas' as const, label: 'Buku Kas' }] : []),
     ...(can(me.role, 'dues.manage') ? [{ value: 'jenis' as const, label: 'Jenis Iuran' }] : []),
@@ -77,6 +81,7 @@ function AdminDues() {
       </Toolbar>
 
       {tab === 'tagihan' ? <InvoicesTab /> : null}
+      {tab === 'tunggakan' ? <ArrearsTab /> : null}
       {tab === 'verifikasi' && verify ? <VerifyTab /> : null}
       {tab === 'kas' && can(me.role, 'cash.view') ? <CashTab onAdd={setCashForm} /> : null}
       {tab === 'jenis' && can(me.role, 'dues.manage') ? <TypesTab /> : null}
@@ -694,6 +699,7 @@ function ResidentDues() {
   const pays = db.payments.filter((p) => p.household_id === me.householdId).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const sum = cashSummary(db);
   const due = open.reduce((s, i) => s + i.amount - i.paid_amount, 0);
+  const late = open.filter((i) => isOverdue(i));
 
   return (
     <div ref={ref} className="mx-auto max-w-[1100px]">
@@ -705,6 +711,7 @@ function ResidentDues() {
               <p className="text-[13px] text-white/80">Total belum dibayar</p>
               <p className="mt-1 text-[32px] font-extrabold tracking-tight"><CountUp value={due} format={(n) => rupiah(n)} /></p>
               <p className="text-[13px] text-white/80">{open.length ? `${open.length} tagihan terbuka` : 'Semua tagihan lunas. Terima kasih!'}</p>
+              {late.length ? <p className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-[12.5px] font-semibold">{late.length} tagihan sudah lewat jatuh tempo</p> : null}
             </div>
             <ul className="divide-y divide-line">
               {inv.map((i) => {
@@ -715,6 +722,7 @@ function ResidentDues() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14.5px] font-bold">{L.duesType(i.dues_type_id)?.name}</span>
                       <span className="block text-[12.5px] text-muted">{period(i.period_month, i.period_year)} · {rupiah(i.amount)}{i.paid_amount ? ` · terbayar ${rupiah(i.paid_amount)}` : ''}</span>
+                      {isOverdue(i) ? <span className="block text-[12.5px] font-semibold text-warn-ink">Lewat jatuh tempo {dateShort(i.due_date)}</span> : null}
                     </span>
                     {pend ? <Badge tone="orange" dot>Diverifikasi</Badge> : <StatusBadge map={INVOICE} value={i.status} />}
                     {canPay ? <Button size="sm" onClick={() => setPay(i)}>Bayar</Button> : null}

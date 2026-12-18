@@ -173,6 +173,17 @@ export interface Invoice {
   created_at: string;
 }
 
+/** Pengingat tunggakan yang pernah dikirim (aplikasi atau WhatsApp). */
+export interface DuesReminder {
+  id: string;
+  household_id: string;
+  channel: 'app' | 'whatsapp';
+  invoice_count: number;
+  total_amount: number;
+  sent_by: string;
+  created_at: string;
+}
+
 export interface Payment {
   id: string;
   invoice_id: string;
@@ -382,6 +393,7 @@ export interface Database {
   letters: LetterRequest[];
   duesTypes: DuesType[];
   invoices: Invoice[];
+  reminders: DuesReminder[];
   payments: Payment[];
   cashCategories: CashCategory[];
   cash: CashTransaction[];

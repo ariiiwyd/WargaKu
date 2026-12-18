@@ -308,6 +308,13 @@ export const actions = {
       }));
     });
   },
+  /** Kirim pengingat tunggakan lewat aplikasi, atau catat pengingat WhatsApp. */
+  sendReminders(householdIds: string[], channel: 'app' | 'whatsapp' = 'app') {
+    return run(async () => {
+      const rows = await rpc<{ household_id: string; sent: boolean; reason: string | null }[]>('send_dues_reminders', { p_household_ids: householdIds, p_channel: channel });
+      return { sent: rows.filter((r) => r.sent).length, skipped: rows.filter((r) => !r.sent) };
+    }, 'dues.manage');
+  },
   verifyPayment(id: string) {
     return run(() => rpc('verify_dues_payment', { p_payment_id: id }), 'payments.verify');
   },
