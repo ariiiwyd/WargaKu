@@ -298,6 +298,9 @@ Pita biru (`primary`, membulat 20px, cahaya biru seperti banner kegiatan warga) 
 ### Rapat online di detail kegiatan
 Kotak bergaris di atas deskripsi: abu saat belum dibuka (teks "Tombol gabung aktif 15 menit sebelum rapat"), berubah ke biru embun + ubin ikon biru saat bisa bergabung. Tombol utama "Gabung lewat Google Meet/Zoom" membuka tautan di tab baru langsung saat diklik, lalu mencatat "Hadir online". Notulen tampil sebagai panel abu muda (maks 65ch, `whitespace-pre-line`) dengan tombol biru "Tonton rekaman"; pengurus menulisnya lewat form + `ConfirmDialog` "Bagikan notulen ke warga?".
 
+### Jenis surat
+Tab **Jenis surat** di halaman Surat (Ketua RT & Sekretaris), meniru tab Jenis iuran: kartu per jenis (nama, keterangan, badge Aktif/Nonaktif dan kode monospace biru, cuplikan isi 3 baris, jumlah isian & permohonan) plus kartu tambah bergaris putus-putus. Editor memakai `Modal` lebar + `DialogShell`: nama & kode (kode terkunci setelah dibuat), daftar isian tambahan dalam kotak bergaris dengan centang **Wajib**, `Textarea` isi surat, dan cip pil bergaris `line` untuk menyisipkan kata isian (hover: garis & teks `primary`). Tombol **Unduh contoh** (sekunder) di kiri footer. Komponen: `modules/letters/LetterTypes.tsx`, `lib/letterTemplate.ts`.
+
 ### Kop surat
 Kartu di Pengaturan → Identitas RT. Belum ada gambar: kotak unggah bergaris putus-putus (sama dengan unggah bukti transfer) dengan ubin ikon `Upload` biru embun. Sudah ada gambar: pratinjau di atas kotak putih (`bg-white`, membulat 12px, garis `line`) agar tetap terbaca di tema gelap, lalu tombol **Ganti gambar** (utama), **Unduh contoh surat** (sekunder), dan **Hapus kop** (ghost, lewat `ConfirmDialog` merah). Di PDF, gambar kop dipasang selebar halaman (margin 15 mm) dengan tinggi maks 45 mm; tanpa gambar, kop digambar otomatis dari Identitas RT. Komponen: `LetterheadCard` di `modules/settings/SettingsPage.tsx`, `services/letters.service.ts`.
 

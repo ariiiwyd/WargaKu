@@ -17,6 +17,7 @@ export type Action =
   | 'letters.review'
   | 'letters.approve'
   | 'letters.request'
+  | 'letters.types'
   | 'dues.viewAll'
   | 'dues.manage'
   | 'payments.verify'
@@ -51,6 +52,7 @@ const M: Record<Action, Role[]> = {
   'letters.review': ['ketua_rt', 'sekretaris'],
   'letters.approve': ['ketua_rt'],
   'letters.request': ['ketua_rt', 'sekretaris', 'bendahara', 'pengurus', 'warga'],
+  'letters.types': ['ketua_rt', 'sekretaris'],
   'dues.viewAll': ['ketua_rt', 'sekretaris', 'bendahara'],
   'dues.manage': ['ketua_rt', 'bendahara'],
   'payments.verify': ['ketua_rt', 'bendahara'],

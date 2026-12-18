@@ -1,13 +1,7 @@
 import type { Household, LetterRequest, LetterType, Neighborhood, Resident } from '@/types/models';
+import { FALLBACK_BODY, fieldLabel, fillTemplate } from '@/lib/letterTemplate';
 import { dateLong } from '@/lib/format';
 import { signedUrl } from '@/lib/supabase';
-
-const STATEMENT: Record<string, (r: Resident) => string> = {
-  SP: () => 'Orang tersebut di atas adalah benar warga kami yang berdomisili di alamat tersebut dan berkelakuan baik. Surat pengantar ini diberikan untuk melengkapi persyaratan administrasi pada instansi terkait.',
-  SKD: (r) => `Orang tersebut di atas adalah benar warga yang berdomisili di wilayah kami sejak ${r.joined_at ? dateLong(r.joined_at) : '-'} sampai dengan saat ini.`,
-  SKU: () => 'Orang tersebut di atas adalah benar warga kami yang memiliki dan menjalankan usaha di lingkungan RT kami, sebagaimana keterangan di bawah ini.',
-  SKTM: () => 'Berdasarkan pengamatan dan data yang ada pada kami, keluarga orang tersebut di atas tergolong keluarga kurang mampu secara ekonomi.',
-};
 
 type Pdf = InstanceType<typeof import('jspdf').jsPDF>;
 type Letterhead = { data: string; format: 'PNG' | 'JPEG' } | null;
@@ -92,7 +86,7 @@ export async function previewLetterhead(rt: Neighborhood) {
 }
 
 /** Membuat PDF surat (nomor diterbitkan atomik saat persetujuan Ketua RT). */
-export async function generateLetterPdf(o: { letter: LetterRequest; type: LetterType; resident: Resident; household: Household | undefined; rt: Neighborhood; ketua: string }) {
+export async function generateLetterPdf(o: { letter: LetterRequest; type: LetterType; body: string | undefined; resident: Resident; household: Household | undefined; rt: Neighborhood; ketua: string; fileName?: string }) {
   const { jsPDF } = await import('jspdf');
   const lh = await loadLetterhead(o.rt);
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
@@ -130,7 +124,7 @@ export async function generateLetterPdf(o: { letter: LetterRequest; type: Letter
     ['Pekerjaan', r.occupation || '-'],
     ['Alamat', `${o.household?.address ?? '-'}, RT ${o.rt.rt_number}/RW ${o.rt.rw_number}`],
   ];
-  Object.entries(o.letter.form_data).forEach(([k, v]) => v && rows.push([k.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()), v]));
+  Object.entries(o.letter.form_data).forEach(([k, v]) => v && rows.push([fieldLabel(o.type.fields, k), v]));
   rows.forEach(([k, v]) => {
     doc.text(k, M + 6, y);
     doc.text(':', M + 52, y);
@@ -139,7 +133,13 @@ export async function generateLetterPdf(o: { letter: LetterRequest; type: Letter
     y += Math.max(1, lines.length) * 6.4;
   });
   y += 4;
-  para((STATEMENT[o.type.code] ?? STATEMENT.SP!)(r));
+  const address = `${o.household?.address ?? '-'}, RT ${o.rt.rt_number}/RW ${o.rt.rw_number}`;
+  const values: Record<string, string> = {
+    ...o.letter.form_data,
+    nama: r.full_name, alamat: address, domisili_sejak: r.joined_at ? dateLong(r.joined_at) : '', pekerjaan: r.occupation,
+    keperluan: o.letter.purpose, rt: o.rt.rt_number, rw: o.rt.rw_number, kelurahan: o.rt.village, kecamatan: o.rt.district, kota: o.rt.city,
+  };
+  for (const p of fillTemplate(o.body ?? FALLBACK_BODY, values).split(/\n\s*\n/)) if (p.trim()) para(p.replace(/\s*\n\s*/g, ' ').trim());
   para(`Surat keterangan ini dibuat untuk keperluan: ${o.letter.purpose}.`);
   para('Demikian surat ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.');
 
@@ -170,5 +170,24 @@ export async function generateLetterPdf(o: { letter: LetterRequest; type: Letter
   doc.setTextColor(100, 116, 139);
   doc.text(`Diterbitkan melalui WargaKu · No. permohonan ${o.letter.request_number} · Verifikasi keaslian ke pengurus RT`, W / 2, 287, { align: 'center' });
 
-  doc.save(`${o.letter.letter_number!.replace(/\//g, '-')}_${o.type.code}.pdf`);
+  doc.save(o.fileName ?? `${o.letter.letter_number!.replace(/\//g, '-')}_${o.type.code}.pdf`);
+}
+
+/** Contoh surat untuk jenis surat yang sedang diatur, memakai data contoh (bukan data warga). */
+export async function previewLetterType(rt: Neighborhood, type: LetterType, body: string) {
+  const now = new Date().toISOString();
+  const sample: Record<string, string> = Object.fromEntries(type.fields.map((f) => [f.key, `(${f.label.toLowerCase()})`]));
+  await generateLetterPdf({
+    rt, type, body, ketua: 'Nama Ketua RT',
+    letter: {
+      id: 'contoh', resident_id: 'contoh', letter_type_id: type.id, request_number: 'REQ-CONTOH', purpose: 'Contoh keperluan pemohon',
+      form_data: sample, status: 'approved', reviewed_by: null, review_note: null, approved_by: null, letter_number: `001/RT.${rt.rt_number}/XII/2026`,
+      rejection_reason: null, created_by: '', created_at: now, completed_at: now, approved_at: now, history: [],
+    },
+    resident: {
+      full_name: 'Nama Pemohon', nik: '3201xxxxxxxxxxxx', birth_place: 'Kota', birth_date: '1990-01-01', gender: 'L', occupation: 'Karyawan swasta', joined_at: '2020-01-01',
+    } as Resident,
+    household: { address: 'Jl. Contoh No. 1' } as Household,
+    fileName: `contoh-${type.code || 'surat'}.pdf`,
+  });
 }

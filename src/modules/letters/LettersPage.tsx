@@ -13,9 +13,11 @@ import { actions } from '@/stores/db.store';
 import { can } from '@/app/permissions';
 import { dateTime, maskId, relative } from '@/lib/format';
 import { generateLetterPdf } from '@/services/letters.service';
-import type { LetterRequest, RequestStatus } from '@/types/models';
+import { fieldLabel, templateAt } from '@/lib/letterTemplate';
+import { LetterTypesTab } from './LetterTypes';
+import type { LetterField, LetterRequest, RequestStatus } from '@/types/models';
 
-type TabKey = 'all' | 'submitted' | 'review' | 'revision' | 'done' | 'rejected';
+type TabKey = 'all' | 'submitted' | 'review' | 'revision' | 'done' | 'rejected' | 'types';
 const inTab = (s: RequestStatus, t: TabKey) => t === 'all' || (t === 'done' ? s === 'approved' || s === 'completed' : s === t);
 
 export function LettersPage() {
@@ -26,7 +28,9 @@ export function LettersPage() {
   usePageEnter(ref);
   const [params, setParams] = useSearchParams();
   const admin = can(me.role, 'letters.viewAll');
-  const tab = (params.get('tab') as TabKey) || (admin ? (me.role === 'ketua_rt' ? 'review' : 'submitted') : 'all');
+  const manageTypes = can(me.role, 'letters.types');
+  const asked = params.get('tab') as TabKey | null;
+  const tab: TabKey = (asked === 'types' && !manageTypes ? null : asked) || (admin ? (me.role === 'ketua_rt' ? 'review' : 'submitted') : 'all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [create, setCreate] = useState(false);
 
@@ -59,11 +63,13 @@ export function LettersPage() {
             { value: 'done', label: 'Selesai', count: count('done') },
             { value: 'rejected', label: 'Ditolak', count: count('rejected') },
             { value: 'all', label: 'Semua', count: mine.length },
+            ...(manageTypes ? [{ value: 'types' as const, label: 'Jenis surat', count: db.letterTypes.length }] : []),
           ]}
         />
-        <SearchInput value={list.q} onChange={list.setQ} placeholder="Cari nomor, nama, jenis surat…" className="flex-1 sm:min-w-[240px]" />
+        {tab !== 'types' ? <SearchInput value={list.q} onChange={list.setQ} placeholder="Cari nomor, nama, jenis surat…" className="flex-1 sm:min-w-[240px]" /> : null}
       </Toolbar>
 
+      {tab === 'types' ? <LetterTypesTab /> : (
       <Card data-card className="overflow-hidden">
         {list.rows.length ? (
           <ul className="divide-y divide-line">
@@ -99,6 +105,7 @@ export function LettersPage() {
         )}
         <Pagination {...list} unit="permohonan" />
       </Card>
+      )}
 
       <LetterDetail id={openId} onClose={() => setOpenId(null)} />
       <RequestForm open={create} onClose={() => setCreate(false)} />
@@ -151,7 +158,7 @@ function LetterDetail({ id, onClose }: { id: string | null; onClose: () => void 
     if (!l || !r || !t) return;
     setBusy(true);
     try {
-      await generateLetterPdf({ letter: l, type: t, resident: r, household: L.household(r.household_id), rt: db.neighborhood, ketua: L.userName(l.approved_by) });
+      await generateLetterPdf({ letter: l, type: t, body: templateAt(db.letterTemplates, t.id, l.approved_at ?? l.completed_at)?.body, resident: r, household: L.household(r.household_id), rt: db.neighborhood, ketua: L.userName(l.approved_by) });
       if (!admin) actions.markLetterDownloaded(l.id);
       toast('PDF surat diunduh');
     } catch (e) {
@@ -200,7 +207,7 @@ function LetterDetail({ id, onClose }: { id: string | null; onClose: () => void 
                   </section>
                   <dl className="grid gap-4 sm:grid-cols-2" data-sheet-item>
                     <Info label="Keperluan" className="sm:col-span-2">{l.purpose}</Info>
-                    {Object.entries(l.form_data).map(([k, v]) => <Info key={k} label={k.replace(/_/g, ' ')}>{v}</Info>)}
+                    {Object.entries(l.form_data).map(([k, v]) => <Info key={k} label={fieldLabel(t.fields, k)}>{v}</Info>)}
                     <Info label="Diajukan">{dateTime(l.created_at)}</Info>
                     <Info label="Pemeriksa">{l.reviewed_by ? L.userName(l.reviewed_by) : 'Belum diperiksa'}</Info>
                   </dl>
@@ -269,35 +276,49 @@ function LetterDetail({ id, onClose }: { id: string | null; onClose: () => void 
 
 function FixForm({ letter, onDone }: { letter: LetterRequest; onDone: () => void }) {
   const toast = useToast();
+  const L = useLookups();
+  const fields = L.letterType(letter.letter_type_id)?.fields ?? [];
   const [purpose, setPurpose] = useState(letter.purpose);
-  const [extra, setExtra] = useState(Object.entries(letter.form_data).map(([k, v]) => `${k}: ${v}`).join('\n'));
+  const [fd, setFd] = useState<Record<string, string>>(letter.form_data);
+  const [err, setErr] = useState('');
+  // Data lama yang tidak lagi punya isian tetap dikirim apa adanya.
+  const legacy = Object.keys(letter.form_data).filter((k) => !fields.some((f) => f.key === k));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const fd = Object.fromEntries(extra.split('\n').map((l) => l.split(':').map((s) => s.trim())).filter((p) => p[0] && p[1]).map(([k, ...v]) => [k!.toLowerCase().replace(/\s+/g, '_'), v.join(':')]));
-    const r = await actions.resubmitLetter(letter.id, purpose, fd);
-    if (!r.ok) return toast(r.error, 'error');
+    const missing = missingField(fields, fd);
+    if (missing) return setErr(`${missing} wajib diisi`);
+    const r = await actions.resubmitLetter(letter.id, purpose, cleanForm(fd));
+    if (!r.ok) return setErr(r.error);
     toast('Permohonan dikirim ulang');
     onDone();
   };
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-4" noValidate>
       <Field label="Keperluan" required><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} /></Field>
-      <Field label="Keterangan tambahan" hint="Satu baris per data, format: nama data: isi"><Textarea value={extra} onChange={(e) => setExtra(e.target.value)} placeholder={'alamat_usaha: Jl. Kenanga No. 3\nlama_usaha: 2 tahun'} /></Field>
+      <ExtraFields fields={[...fields, ...legacy.map((k) => ({ key: k, label: fieldLabel([], k), required: false }))]} value={fd} onChange={(v) => (setFd(v), setErr(''))} />
+      {err ? <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-[13.5px] font-medium text-danger-ink">{err}</p> : null}
       <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={onDone}>Batal</Button><Button type="submit" icon={Send}>Kirim ulang</Button></div>
     </form>
   );
 }
 
-/* ------------------------------------------------------------------ Form pengajuan */
-const EXTRA: Record<string, { key: string; label: string; placeholder: string }[]> = {
-  SKU: [
-    { key: 'nama_usaha', label: 'Nama usaha', placeholder: 'Warung Berkah' },
-    { key: 'jenis_usaha', label: 'Jenis usaha', placeholder: 'Kelontong / kuliner / jasa' },
-    { key: 'alamat_usaha', label: 'Alamat usaha', placeholder: 'Jl. Kenanga No. 3' },
-  ],
-  SKTM: [{ key: 'penghasilan_bulanan', label: 'Perkiraan penghasilan keluarga per bulan', placeholder: 'Rp1.500.000' }],
-};
+const missingField = (fields: LetterField[], fd: Record<string, string>) => fields.find((f) => f.required && !fd[f.key]?.trim())?.label;
+const cleanForm = (fd: Record<string, string>) => Object.fromEntries(Object.entries(fd).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
 
+function ExtraFields({ fields, value, onChange }: { fields: LetterField[]; value: Record<string, string>; onChange: (v: Record<string, string>) => void }) {
+  if (!fields.length) return null;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {fields.map((x) => (
+        <Field key={x.key} label={x.label} required={x.required}>
+          <Input value={value[x.key] ?? ''} onChange={(e) => onChange({ ...value, [x.key]: e.target.value })} />
+        </Field>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ Form pengajuan */
 function RequestForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   const db = useDatabase();
   const me = useMe()!;
@@ -317,7 +338,9 @@ function RequestForm({ open, onClose }: { open: boolean; onClose: () => void }) 
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const r = await actions.submitLetter({ letter_type_id: type, resident_id: resident, purpose, form_data: fd });
+    const missing = lt && missingField(lt.fields, fd);
+    if (missing) return setErr(`${missing} wajib diisi`);
+    const r = await actions.submitLetter({ letter_type_id: type, resident_id: resident, purpose, form_data: cleanForm(fd) });
     if (!r.ok) return setErr(r.error);
     toast(`Permohonan ${r.data.request_number} terkirim ke Sekretaris`);
     onClose();
@@ -350,15 +373,7 @@ function RequestForm({ open, onClose }: { open: boolean; onClose: () => void }) 
             <Field label="Keperluan" required hint="Jelaskan untuk apa surat ini digunakan">
               <Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Contoh: Persyaratan pendaftaran BPJS Kesehatan" />
             </Field>
-            {lt && EXTRA[lt.code] ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {EXTRA[lt.code]!.map((x) => (
-                  <Field key={x.key} label={x.label}>
-                    <Input value={fd[x.key] ?? ''} onChange={(e) => setFd({ ...fd, [x.key]: e.target.value })} placeholder={x.placeholder} />
-                  </Field>
-                ))}
-              </div>
-            ) : null}
+            {lt ? <ExtraFields fields={lt.fields} value={fd} onChange={(v) => (setFd(v), setErr(''))} /> : null}
             {err ? <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-[13.5px] font-medium text-danger-ink">{err}</p> : null}
           </div>
         </DialogShell>

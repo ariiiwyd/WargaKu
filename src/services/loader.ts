@@ -41,6 +41,7 @@ const TABLE_LABEL: Record<string, string> = {
   residents: 'data warga', households: 'data keluarga', user_memberships: 'keanggotaan/role', dues_types: 'jenis iuran',
   dues_invoices: 'tagihan', dues_payments: 'pembayaran', cash_transactions: 'buku kas', letter_requests: 'permohonan surat',
   announcements: 'pengumuman', complaints: 'pengaduan', neighborhoods: 'identitas RT',
+  letter_types: 'jenis surat', letter_templates: 'isi surat',
 };
 
 function describe(action: string, table: string, nd: Row | null): string {
@@ -72,6 +73,7 @@ export async function loadDatabase(userId: string): Promise<Database> {
   const byNid = (t: string, cols = '*') => c.from(t).select(cols).eq('neighborhood_id', nid);
 
   const housesP = rows(byNid('houses').order('house_number'));
+  const templatesP = rows(byNid('letter_templates').order('version'));
   const [
     nb, settings, names, mems, profs, hhs, residentsFull, residentsDir, rHist, lTypes, letters, lHist, dTypes, invoices,
     payments, cats, cash, pubCash, anns, reads, notifs, cCats, complaints, cUpd, acts, parts, teams, tMembers, sched,
@@ -180,13 +182,19 @@ export async function loadDatabase(userId: string): Promise<Database> {
       id: str(h.id), resident_id: str(h.resident_id), change_type: str(h.change_type), changed_by: str(h.changed_by), created_at: str(h.created_at),
       summary: diffSummary(str(h.change_type), h.old_data as Row | null, h.new_data as Row | null),
     })),
-    letterTypes: lTypes.map((t) => ({ id: str(t.id), code: str(t.code), name: str(t.name), description: str(t.description), is_active: !!t.is_active })),
+    letterTypes: lTypes.map((t) => ({
+      id: str(t.id), code: str(t.code), name: str(t.name), description: str(t.description), is_active: !!t.is_active,
+      fields: (Array.isArray(t.required_fields) ? (t.required_fields as Row[]) : [])
+        .filter((f) => f && f.key && f.label)
+        .map((f) => ({ key: str(f.key), label: str(f.label), required: !!f.required })),
+    })),
+    letterTemplates: (await templatesP).map((t) => ({ id: str(t.id), letter_type_id: str(t.letter_type_id), body: str(t.body), version: num(t.version), created_at: str(t.created_at) })),
     letters: letters.map((l) => ({
       id: str(l.id), resident_id: str(l.resident_id), letter_type_id: str(l.letter_type_id), request_number: str(l.request_number), purpose: str(l.purpose),
       form_data: (l.form_data as Record<string, string>) ?? {}, status: l.status as never, reviewed_by: (l.reviewed_by as string) ?? null,
       review_note: (l.review_note as string) ?? null, approved_by: (l.approved_by as string) ?? null, letter_number: (l.letter_number as string) ?? null,
       rejection_reason: (l.rejection_reason as string) ?? null, created_by: str(l.created_by), created_at: str(l.created_at),
-      completed_at: (l.completed_at as string) ?? (l.approved_at as string) ?? null, history: histBy.get(str(l.id)) ?? [],
+      completed_at: (l.completed_at as string) ?? (l.approved_at as string) ?? null, approved_at: (l.approved_at as string) ?? null, history: histBy.get(str(l.id)) ?? [],
     })),
     duesTypes: dTypes.map((t) => ({ id: str(t.id), name: str(t.name), description: str(t.description), amount: num(t.amount), billing_period: t.billing_period as never, billing_unit: t.billing_unit === 'kk' ? 'kk' : 'rumah', is_active: !!t.is_active })),
     invoices: invoices.map((i) => ({

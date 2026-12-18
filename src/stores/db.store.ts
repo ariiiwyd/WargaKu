@@ -8,8 +8,9 @@
 import { create } from 'zustand';
 import type {
   Activity, Announcement, AttendanceStatus, ComplaintPriority, ComplaintStatus, Database, DuesType, GuestLog, House, Household,
-  PaymentMethod, Resident, Result, Role, SecurityIncident,
+  LetterField, PaymentMethod, Resident, Result, Role, SecurityIncident,
 } from '@/types/models';
+import { currentTemplate } from '@/lib/letterTemplate';
 import { can, ROLE_LABEL, type Action } from '@/app/permissions';
 import { useAuth } from './auth.store';
 import { friendlyError, sb } from '@/lib/supabase';
@@ -193,6 +194,33 @@ export const actions = {
       }).select('id, request_number').single());
       return row as { id: string; request_number: string };
     }, 'letters.request');
+  },
+  /** Tambah / ubah jenis surat. Kalimat isi yang berubah disimpan sebagai versi baru. */
+  saveLetterType(input: { id?: string; code: string; name: string; description: string; fields: LetterField[]; body: string }) {
+    return run(async ({ db, nid }) => {
+      const code = input.code.trim().toUpperCase();
+      required(input.name, 'Nama surat');
+      if (!/^[A-Z0-9]{2,10}$/.test(code)) throw new Error('Kode surat 2–10 huruf kapital/angka, tanpa spasi (contoh: SKK)');
+      const body = input.body.trim();
+      if (body.length < 20) throw new Error('Isi surat minimal 20 karakter');
+      const fields = input.fields.map((f) => ({ key: f.key, label: f.label.trim(), required: f.required })).filter((f) => f.label);
+      const keys = new Set<string>();
+      for (const f of fields) {
+        if (!/^[a-z][a-z0-9_]{1,39}$/.test(f.key)) throw new Error(`Isian "${f.label}" tidak valid`);
+        if (keys.has(f.key)) throw new Error(`Isian "${f.label}" ganda`);
+        keys.add(f.key);
+      }
+      if (db.letterTypes.some((t) => t.code === code && t.id !== input.id)) throw new Error(`Kode ${code} sudah dipakai jenis surat lain`);
+      const row = { name: input.name.trim(), description: input.description.trim(), required_fields: fields };
+      let id = input.id;
+      if (id) await q(sb().from('letter_types').update(row).eq('id', id));
+      else id = (await q<{ id: string }>(sb().from('letter_types').insert({ ...row, neighborhood_id: nid, code }).select('id').single())).id;
+      const current = currentTemplate(db.letterTemplates, id);
+      if (current?.body !== body) await q(sb().from('letter_templates').insert({ neighborhood_id: nid, letter_type_id: id, body }));
+    }, 'letters.types');
+  },
+  setLetterTypeActive(id: string, active: boolean) {
+    return run(() => q(sb().from('letter_types').update({ is_active: active }).eq('id', id)), 'letters.types');
   },
   resubmitLetter(id: string, purpose: string, form_data: Record<string, string>) {
     return run(() => rpc('resubmit_letter_request', { p_request_id: id, p_purpose: purpose, p_form_data: form_data }));

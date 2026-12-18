@@ -93,12 +93,29 @@ export interface Resident {
   created_at: string;
 }
 
+/** Isian tambahan yang diminta saat mengajukan jenis surat ini. */
+export interface LetterField {
+  key: string;
+  label: string;
+  required: boolean;
+}
+
 export interface LetterType {
   id: string;
   code: string;
   name: string;
   description: string;
+  fields: LetterField[];
   is_active: boolean;
+}
+
+/** Kalimat isi surat; versi baru ditambahkan setiap kali diubah. */
+export interface LetterTemplate {
+  id: string;
+  letter_type_id: string;
+  body: string;
+  version: number;
+  created_at: string;
 }
 
 export interface LetterHistory {
@@ -124,6 +141,8 @@ export interface LetterRequest {
   created_by: string;
   created_at: string;
   completed_at: string | null;
+  /** Waktu disetujui Ketua RT; menentukan versi isi surat yang dipakai. */
+  approved_at: string | null;
   history: LetterHistory[];
 }
 
@@ -359,6 +378,7 @@ export interface Database {
   residents: Resident[];
   residentHistory: ResidentHistory[];
   letterTypes: LetterType[];
+  letterTemplates: LetterTemplate[];
   letters: LetterRequest[];
   duesTypes: DuesType[];
   invoices: Invoice[];
