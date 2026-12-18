@@ -19,3 +19,4 @@ Aplikasi RT berbasis React + Vite + TypeScript + Tailwind v4 + Supabase. Versi p
 ## Verifikasi
 
 `npm run typecheck`, `npm run build`, lalu cek di 390px dan 1440px, terang & gelap.
+Bila mengubah migration (tabel, kebijakan RLS, RPC): `npm run test:db` harus lulus, dan tambahkan ujinya di `supabase/tests/database/`.

@@ -1,0 +1,15 @@
+# Semua berkas teks disimpan dan di-checkout dengan akhir baris LF,
+# juga di Windows (mencegah perubahan "hanya CRLF" di git status).
+* text=auto eol=lf
+
+# Berkas biner: jangan pernah diubah
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.xlsx binary
+*.woff binary
+*.woff2 binary
+*.enc binary
