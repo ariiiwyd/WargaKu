@@ -169,6 +169,7 @@ export async function loadDatabase(userId: string): Promise<Database> {
       id: nid, name: str(nb.name), rt_number: str(nb.rt_number), rw_number: str(nb.rw_number), village: str(nb.village), district: str(nb.district),
       city: str(nb.city), province: str(nb.province), postal_code: str(nb.postal_code), address: str(nb.address),
       bank_name: str(bank.bank), bank_account_name: str(bank.name), bank_account_number: str(bank.number),
+      letterhead_path: (nb.letterhead_path as string) ?? null,
     },
     profiles: [...profMap.values()],
     memberships,

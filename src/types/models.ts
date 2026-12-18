@@ -30,6 +30,8 @@ export interface Neighborhood {
   bank_name: string;
   bank_account_name: string;
   bank_account_number: string;
+  /** Gambar kop surat di bucket letterheads; null = kop dibuat otomatis. */
+  letterhead_path: string | null;
 }
 
 export interface Profile {

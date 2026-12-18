@@ -298,6 +298,9 @@ Pita biru (`primary`, membulat 20px, cahaya biru seperti banner kegiatan warga) 
 ### Rapat online di detail kegiatan
 Kotak bergaris di atas deskripsi: abu saat belum dibuka (teks "Tombol gabung aktif 15 menit sebelum rapat"), berubah ke biru embun + ubin ikon biru saat bisa bergabung. Tombol utama "Gabung lewat Google Meet/Zoom" membuka tautan di tab baru langsung saat diklik, lalu mencatat "Hadir online". Notulen tampil sebagai panel abu muda (maks 65ch, `whitespace-pre-line`) dengan tombol biru "Tonton rekaman"; pengurus menulisnya lewat form + `ConfirmDialog` "Bagikan notulen ke warga?".
 
+### Kop surat
+Kartu di Pengaturan → Identitas RT. Belum ada gambar: kotak unggah bergaris putus-putus (sama dengan unggah bukti transfer) dengan ubin ikon `Upload` biru embun. Sudah ada gambar: pratinjau di atas kotak putih (`bg-white`, membulat 12px, garis `line`) agar tetap terbaca di tema gelap, lalu tombol **Ganti gambar** (utama), **Unduh contoh surat** (sekunder), dan **Hapus kop** (ghost, lewat `ConfirmDialog` merah). Di PDF, gambar kop dipasang selebar halaman (margin 15 mm) dengan tinggi maks 45 mm; tanpa gambar, kop digambar otomatis dari Identitas RT. Komponen: `LetterheadCard` di `modules/settings/SettingsPage.tsx`, `services/letters.service.ts`.
+
 ### Sesi
 Peringatan keluar otomatis memakai `Modal` + `DialogShell` ikon `Clock` dengan hitung mundur angka tabular dan tombol utama **Tetap masuk**. Komponen: `components/session/IdleGuard`.
 

@@ -540,13 +540,36 @@ export const actions = {
   updateNeighborhood(patch: Partial<Database['neighborhood']>) {
     return run(async ({ nid }) => {
       required(patch.name, 'Nama lingkungan');
-      const { bank_name, bank_account_name, bank_account_number, id: _id, ...rest } = patch;
-      void _id;
+      const { bank_name, bank_account_name, bank_account_number, letterhead_path: _lh, id: _id, ...rest } = patch;
+      void _id, void _lh;
       await q(sb().from('neighborhoods').update(rest).eq('id', nid));
       await q(sb().from('rt_settings').upsert(
         { neighborhood_id: nid, setting_key: 'bank_account', setting_value: { bank: bank_name ?? '', name: bank_account_name ?? '', number: bank_account_number ?? '' } },
         { onConflict: 'neighborhood_id,setting_key' },
       ));
+    }, 'settings.rt');
+  },
+  /** Ketua RT memasang/mengganti gambar kop surat (bucket privat letterheads). */
+  setLetterhead(file: { blob: Blob; ext: string }) {
+    return run(async ({ db, nid }) => {
+      const path = `${nid}/${crypto.randomUUID()}.${file.ext}`;
+      const up = await sb().storage.from('letterheads').upload(path, file.blob, { contentType: file.blob.type, upsert: false });
+      if (up.error) throw up.error;
+      const { error } = await sb().from('neighborhoods').update({ letterhead_path: path }).eq('id', nid);
+      if (error) {
+        await sb().storage.from('letterheads').remove([path]);
+        throw error;
+      }
+      const old = db.neighborhood.letterhead_path;
+      if (old) await sb().storage.from('letterheads').remove([old]);
+    }, 'settings.rt');
+  },
+  /** Kembali ke kop otomatis dari Identitas RT. */
+  removeLetterhead() {
+    return run(async ({ db, nid }) => {
+      const old = db.neighborhood.letterhead_path;
+      await q(sb().from('neighborhoods').update({ letterhead_path: null }).eq('id', nid));
+      if (old) await sb().storage.from('letterheads').remove([old]);
     }, 'settings.rt');
   },
   updateProfile(patch: { full_name: string; phone: string }) {

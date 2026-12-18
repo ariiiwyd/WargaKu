@@ -1,8 +1,8 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { Building2, History, KeyRound, LogOut, MonitorSmartphone, Monitor, Moon, Palette, RefreshCw, Smartphone, Sun, UserRound } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Building2, FileDown, FileText, History, KeyRound, LogOut, MonitorSmartphone, Monitor, Moon, Palette, RefreshCw, Smartphone, Sun, Trash2, Upload, UserRound } from 'lucide-react';
 import { usePageEnter, useToast } from '@/motion';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { Avatar, Button, Card, CardHeader, Choice, Field, Input } from '@/components/ui/primitives';
+import { Avatar, Button, Card, CardHeader, Choice, Field, Input, Spinner } from '@/components/ui/primitives';
 import { ConfirmDialog } from '@/components/ui/DialogShell';
 import { idleLabel } from '@/lib/session';
 import { Tabs } from '@/components/ui/Tabs';
@@ -13,6 +13,9 @@ import { can, ROLE_LABEL } from '@/app/permissions';
 import { dateTime } from '@/lib/format';
 import { useAuth } from '@/stores/auth.store';
 import { InstallButton } from '@/components/install/InstallApp';
+import { prepareLetterhead } from '@/lib/image';
+import { signedUrl } from '@/lib/supabase';
+import { previewLetterhead } from '@/services/letters.service';
 import type { ThemePref } from '@/types/models';
 
 type TabKey = 'profil' | 'rt' | 'audit' | 'sistem';
@@ -33,7 +36,7 @@ export function SettingsPage() {
       <PageHeader title={me.role === 'warga' ? 'Profil' : 'Pengaturan'} description="Atur profil, tampilan, dan identitas lingkungan." />
       <div className="mb-5" data-fade><Tabs label="Bagian pengaturan" value={tab} onChange={setTab} tabs={tabs} /></div>
       {tab === 'profil' ? <Profile /> : null}
-      {tab === 'rt' ? <RtIdentity /> : null}
+      {tab === 'rt' ? <div className="space-y-5"><RtIdentity /><LetterheadCard /></div> : null}
       {tab === 'audit' ? <Audit /> : null}
       {tab === 'sistem' ? <System /> : null}
     </div>
@@ -112,6 +115,85 @@ function RtIdentity() {
         <Field label="Nomor rekening" className="sm:col-span-2"><Input value={f.bank_account_number} onChange={set('bank_account_number')} /></Field>
         <div className="flex justify-end sm:col-span-2"><Button type="submit">Simpan identitas</Button></div>
       </form>
+    </Card>
+  );
+}
+
+function LetterheadCard() {
+  const db = useDatabase();
+  const toast = useToast();
+  const path = db.neighborhood.letterhead_path;
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'' | 'upload' | 'preview'>('');
+  const [removing, setRemoving] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    setUrl(null);
+    if (path) signedUrl('letterheads', path, 600).then((u) => live && setUrl(u)).catch(() => undefined);
+    return () => { live = false; };
+  }, [path]);
+
+  const onFile = async (file?: File) => {
+    if (!file) return;
+    setBusy('upload');
+    try {
+      const prepared = await prepareLetterhead(file);
+      const r = await actions.setLetterhead(prepared);
+      if (prepared.preview) URL.revokeObjectURL(prepared.preview);
+      toast(r.ok ? 'Kop surat dipasang' : r.error, r.ok ? 'success' : 'error');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy('');
+      if (input.current) input.current.value = '';
+    }
+  };
+
+  const preview = async () => {
+    setBusy('preview');
+    try {
+      await previewLetterhead(db.neighborhood);
+    } catch (e) {
+      toast((e as Error).message || 'Contoh surat gagal dibuat', 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <Card data-card>
+      <CardHeader title="Kop surat" sub="Gambar kop resmi di bagian atas setiap surat PDF" icon={FileText} />
+      <div className="space-y-4 px-5 pb-5">
+        {path ? (
+          <div className="grid min-h-[96px] place-items-center rounded-xl border border-line bg-white p-3">
+            {url ? <img src={url} alt="Kop surat RT" className="max-h-[160px] w-full object-contain" /> : <Spinner />}
+          </div>
+        ) : (
+          <button type="button" onClick={() => input.current?.click()} disabled={!!busy}
+            className="flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-line p-4 text-left transition-colors hover:border-primary disabled:cursor-wait">
+            <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">{busy === 'upload' ? <Spinner /> : <Upload className="size-6" />}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-semibold">Unggah gambar kop surat</span>
+              <span className="block text-[12.5px] text-muted">Belum ada gambar. Surat memakai kop otomatis dari Identitas RT di atas.</span>
+            </span>
+          </button>
+        )}
+        <p className="text-[12.5px] leading-relaxed text-muted">
+          PNG atau JPG berbentuk melebar dengan latar putih, misalnya hasil scan kop resmi selebar kertas (sekitar 2000 × 350 piksel).
+          Sertakan garis bawah kop bila kop resmi Anda memakainya. Gambar dipasang selebar halaman dengan tinggi maksimal 4,5 cm.
+        </p>
+        <input ref={input} type="file" accept="image/png,image/jpeg" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => onFile(e.target.files?.[0])} />
+        <div className="flex flex-wrap gap-2">
+          {path ? <Button icon={Upload} loading={busy === 'upload'} disabled={!!busy} onClick={() => input.current?.click()}>Ganti gambar</Button> : null}
+          <Button variant="secondary" icon={FileDown} loading={busy === 'preview'} disabled={!!busy} onClick={preview}>Unduh contoh surat</Button>
+          {path ? <Button variant="ghost" icon={Trash2} disabled={!!busy} onClick={() => setRemoving(true)}>Hapus kop</Button> : null}
+        </div>
+      </div>
+      <ConfirmDialog open={removing} onClose={() => setRemoving(false)} tone="red" icon={Trash2} title="Hapus gambar kop surat?" confirmLabel="Hapus"
+        message="Surat berikutnya kembali memakai kop otomatis dari Identitas RT. Surat yang sudah diunduh tidak berubah."
+        onConfirm={async () => { const r = await actions.removeLetterhead(); toast(r.ok ? 'Kop surat dihapus' : r.error, r.ok ? 'success' : 'error'); if (!r.ok) return false; setRemoving(false); }} />
     </Card>
   );
 }

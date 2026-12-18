@@ -24,3 +24,23 @@ export async function prepareProof(file: File, max = 1600, quality = 0.8): Promi
   if (blob.size > 5_000_000) throw new Error('Gambar terlalu besar setelah diperkecil (maks 5 MB)');
   return { blob, ext: 'jpg', preview: URL.createObjectURL(blob), name: file.name };
 }
+
+/** Siapkan gambar kop surat: lebar maks 2400px; PNG tetap PNG (garis & teks tajam), selain itu JPEG. */
+export async function prepareLetterhead(file: File): Promise<PreparedFile> {
+  if (!['image/png', 'image/jpeg'].includes(file.type)) throw new Error('Format kop surat harus PNG atau JPG');
+  if (file.size > 15_000_000) throw new Error('Ukuran gambar maksimal 15 MB');
+  const bmp = await createImageBitmap(file);
+  if (bmp.width < bmp.height) throw new Error('Kop surat harus berbentuk melebar (lebih lebar daripada tingginya)');
+  const scale = Math.min(1, 2400 / bmp.width);
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale);
+  c.height = Math.round(bmp.height * scale);
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  const png = file.type === 'image/png';
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Gagal memproses gambar'))), png ? 'image/png' : 'image/jpeg', 0.92));
+  if (blob.size > 2_000_000) throw new Error('Gambar kop terlalu besar (maks 2 MB). Gunakan JPG atau perkecil gambarnya.');
+  return { blob, ext: png ? 'png' : 'jpg', preview: URL.createObjectURL(blob), name: file.name };
+}

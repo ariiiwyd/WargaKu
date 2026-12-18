@@ -1,5 +1,6 @@
 import type { Household, LetterRequest, LetterType, Neighborhood, Resident } from '@/types/models';
 import { dateLong } from '@/lib/format';
+import { signedUrl } from '@/lib/supabase';
 
 const STATEMENT: Record<string, (r: Resident) => string> = {
   SP: () => 'Orang tersebut di atas adalah benar warga kami yang berdomisili di alamat tersebut dan berkelakuan baik. Surat pengantar ini diberikan untuk melengkapi persyaratan administrasi pada instansi terkait.',
@@ -8,14 +9,41 @@ const STATEMENT: Record<string, (r: Resident) => string> = {
   SKTM: () => 'Berdasarkan pengamatan dan data yang ada pada kami, keluarga orang tersebut di atas tergolong keluarga kurang mampu secara ekonomi.',
 };
 
-/** Membuat PDF surat (nomor diterbitkan atomik saat persetujuan Ketua RT). */
-export async function generateLetterPdf(o: { letter: LetterRequest; type: LetterType; resident: Resident; household: Household | undefined; rt: Neighborhood; ketua: string }) {
-  const { jsPDF } = await import('jspdf');
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const W = 210, M = 22;
-  let y = 20;
+type Pdf = InstanceType<typeof import('jspdf').jsPDF>;
+type Letterhead = { data: string; format: 'PNG' | 'JPEG' } | null;
 
-  // Kop
+const W = 210, M = 22;
+
+/** Unduh gambar kop RT (bila ada) sebagai data URL untuk jsPDF. */
+async function loadLetterhead(rt: Neighborhood): Promise<Letterhead> {
+  if (!rt.letterhead_path) return null;
+  try {
+    const res = await fetch(await signedUrl('letterheads', rt.letterhead_path));
+    if (!res.ok) throw new Error(String(res.status));
+    const blob = await res.blob();
+    const data = await new Promise<string>((ok, bad) => {
+      const fr = new FileReader();
+      fr.onload = () => ok(String(fr.result));
+      fr.onerror = () => bad(fr.error);
+      fr.readAsDataURL(blob);
+    });
+    return { data, format: blob.type === 'image/png' ? 'PNG' : 'JPEG' };
+  } catch {
+    throw new Error('Kop surat gagal dimuat. Periksa koneksi internet lalu coba lagi.');
+  }
+}
+
+/** Gambar kop di bagian atas halaman; kembalikan posisi y di bawah kop. */
+function drawKop(doc: Pdf, rt: Neighborhood, lh: Letterhead): number {
+  if (lh) {
+    // Gambar kop resmi: selebar halaman dikurangi margin 15mm, tinggi maks 45mm.
+    const { width, height } = doc.getImageProperties(lh.data);
+    let w = W - 30, h = (w * height) / width;
+    if (h > 45) (h = 45), (w = (h * width) / height);
+    doc.addImage(lh.data, lh.format, (W - w) / 2, 10, w, h);
+    return 10 + h;
+  }
+  let y = 20;
   doc.setFillColor(37, 99, 235);
   doc.roundedRect(M, y - 4, 16, 16, 3, 3, 'F');
   doc.setDrawColor(255, 255, 255);
@@ -26,18 +54,50 @@ export async function generateLetterPdf(o: { letter: LetterRequest; type: Letter
   doc.setTextColor(15, 23, 42);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
-  doc.text(`RUKUN TETANGGA ${o.rt.rt_number} / RUKUN WARGA ${o.rt.rw_number}`, W / 2 + 8, y, { align: 'center' });
+  doc.text(`RUKUN TETANGGA ${rt.rt_number} / RUKUN WARGA ${rt.rw_number}`, W / 2 + 8, y, { align: 'center' });
   doc.setFontSize(11);
-  doc.text(`KELURAHAN ${o.rt.village.toUpperCase()} · KECAMATAN ${o.rt.district.toUpperCase()}`, W / 2 + 8, y + 6, { align: 'center' });
+  doc.text(`KELURAHAN ${rt.village.toUpperCase()} · KECAMATAN ${rt.district.toUpperCase()}`, W / 2 + 8, y + 6, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
-  doc.text(`${o.rt.city}, ${o.rt.province} ${o.rt.postal_code} · ${o.rt.address}`, W / 2 + 8, y + 11.5, { align: 'center' });
+  doc.text(`${rt.city}, ${rt.province} ${rt.postal_code} · ${rt.address}`, W / 2 + 8, y + 11.5, { align: 'center' });
   y += 17;
   doc.setDrawColor(15, 23, 42);
   doc.setLineWidth(0.8);
   doc.line(M, y, W - M, y);
   doc.setLineWidth(0.2);
   doc.line(M, y + 1.2, W - M, y + 1.2);
+  return y;
+}
+
+/** Unduh contoh halaman surat untuk memeriksa letak kop. */
+export async function previewLetterhead(rt: Neighborhood) {
+  const { jsPDF } = await import('jspdf');
+  const lh = await loadLetterhead(rt);
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  let y = drawKop(doc, rt, lh) + 13;
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text('CONTOH SURAT KETERANGAN', W / 2, y, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11);
+  doc.text('Nomor: 001/RT/XII/2026', W / 2, y + 7, { align: 'center' });
+  y += 20;
+  doc.setFillColor(241, 245, 249);
+  for (let i = 0; i < 9; i++) doc.roundedRect(M, y + i * 9, i % 3 === 2 ? 110 : W - M * 2, 3.5, 1.5, 1.5, 'F');
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Halaman contoh · isi surat sebenarnya diisi otomatis dari data permohonan', W / 2, 287, { align: 'center' });
+  doc.save('contoh-kop-surat.pdf');
+}
+
+/** Membuat PDF surat (nomor diterbitkan atomik saat persetujuan Ketua RT). */
+export async function generateLetterPdf(o: { letter: LetterRequest; type: LetterType; resident: Resident; household: Household | undefined; rt: Neighborhood; ketua: string }) {
+  const { jsPDF } = await import('jspdf');
+  const lh = await loadLetterhead(o.rt);
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  let y = drawKop(doc, o.rt, lh);
+  doc.setTextColor(15, 23, 42);
 
   // Judul
   y += 13;

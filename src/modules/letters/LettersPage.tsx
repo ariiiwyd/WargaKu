@@ -154,6 +154,8 @@ function LetterDetail({ id, onClose }: { id: string | null; onClose: () => void 
       await generateLetterPdf({ letter: l, type: t, resident: r, household: L.household(r.household_id), rt: db.neighborhood, ketua: L.userName(l.approved_by) });
       if (!admin) actions.markLetterDownloaded(l.id);
       toast('PDF surat diunduh');
+    } catch (e) {
+      toast((e as Error).message || 'PDF surat gagal dibuat', 'error');
     } finally {
       setBusy(false);
     }
