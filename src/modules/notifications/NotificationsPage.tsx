@@ -8,6 +8,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { useDatabase, useMe } from '@/hooks/useData';
 import { actions } from '@/stores/db.store';
 import { relative } from '@/lib/format';
+import { PushPrompt } from '@/components/push/PushCard';
 import type { Notification } from '@/types/models';
 
 const ICON: Record<Notification['type'], [LucideIcon, string]> = {
@@ -37,6 +38,7 @@ export function NotificationsPage() {
     <div ref={ref} className="mx-auto max-w-[820px]">
       <PageHeader title="Notifikasi" description="Pemberitahuan tagihan, surat, pengumuman, dan tindak lanjut pengaduan."
         actions={unread ? <Button variant="secondary" icon={CheckCheck} onClick={() => actions.markAllNotificationsRead()}>Tandai semua dibaca</Button> : null} />
+      <PushPrompt className="mb-4" />
       <div className="mb-4" data-fade>
         <Tabs label="Filter notifikasi" value={tab} onChange={(v) => (capture(), setTab(v))} tabs={[{ value: 'all', label: 'Semua', count: mine.length }, { value: 'unread', label: 'Belum dibaca', count: unread }]} />
       </div>

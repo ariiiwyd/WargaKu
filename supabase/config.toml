@@ -54,3 +54,7 @@ file_size_limit = "10MiB"
 
 [storage.vector]
 enabled = false
+
+# Dipanggil database (pg_net) dengan header x-push-secret, bukan JWT pengguna.
+[functions.send-push]
+verify_jwt = false

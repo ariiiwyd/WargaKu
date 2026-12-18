@@ -58,6 +58,22 @@ Fungsi membuat akun lalu mengirim email **"Atur kata sandi"** (tautan recovery).
 
 > **Email:** project ini memakai SMTP Brevo (diatur di dashboard Supabase → Authentication → SMTP Settings, bukan di `config.toml`, agar password tidak tersimpan di repo) dan template Indonesia `supabase/templates/recovery.html`. Pengirim bawaan Supabase hanya mengizinkan beberapa email per jam dan tidak mengizinkan template kustom.
 
+### Notifikasi push ke HP
+
+Setiap notifikasi di aplikasi (tagihan, surat, pengaduan, pengumuman, pengingat iuran) juga dikirim ke HP yang sudah menekan **Aktifkan notifikasi** (Pengaturan → Aplikasi, atau halaman Notifikasi). Alurnya: trigger `trg_notifications_push` (migration 0018) → `pg_net` → Edge Function `send-push` (memegang kunci VAPID) → layanan push browser.
+
+Penyiapan sekali, setelah `npx supabase db push --remote`:
+
+```bash
+bash scripts/setup-push.sh
+```
+
+Skrip membuat kunci VAPID, menyimpan secret (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_WEBHOOK_SECRET`), men-deploy `send-push --no-verify-jwt`, lalu mencetak dua baris SQL Vault (`push_function_url`, `push_webhook_secret`) untuk ditempel di SQL Editor. Selama Vault belum diisi, notifikasi di aplikasi tetap berjalan tanpa push. Menjalankan ulang skrip mengganti kunci, jadi setiap HP perlu mengaktifkan notifikasi lagi.
+
+- Android/desktop: Chrome, Edge, Firefox. iPhone/iPad: iOS 16.4+ dan hanya dari WargaKu yang dipasang di layar utama.
+- Keluar manual melepas notifikasi di HP itu; keluar otomatis karena tidak aktif tidak.
+- Isi push sama dengan notifikasi di aplikasi (tanpa NIK/No. KK) dan terenkripsi sampai ke HP.
+
 ## 4. Jalankan & deploy aplikasi
 
 ```bash
@@ -82,7 +98,7 @@ src/
   motion/       lapisan animasi GSAP
   services/     loader (memuat data RT dari Supabase), export Excel, PDF surat
   stores/       auth (sesi Supabase), db (data + aksi ke Supabase), ui (tema)
-supabase/       migrations, seed.sql, functions/invite-user, config.toml
+supabase/       migrations, seed.sql, functions/invite-user & send-push, config.toml
 ```
 
 ## Aturan penting yang ditegakkan di database

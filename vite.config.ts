@@ -16,6 +16,8 @@ export default defineConfig({
         // Hanya aset statis & shell aplikasi. Data keuangan, dokumen privat, dan
         // respons Supabase TIDAK pernah di-cache (PRD §11).
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+        // Penerima notifikasi push (public/push-sw.js).
+        importScripts: ['push-sw.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/, /supabase/],
         runtimeCaching: [

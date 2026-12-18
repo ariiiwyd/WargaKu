@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { friendlyError, isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { clearIdle, idleExpired, markActive } from '@/lib/session';
+import { forgetPushDeviceQuietly } from '@/lib/push';
 
 export type AuthStatus = 'unconfigured' | 'loading' | 'signedOut' | 'signedIn';
 
@@ -67,6 +68,9 @@ export const useAuth = create<AuthState>()((set) => ({
   },
 
   signOut: async (reason) => {
+    // Keluar manual: lepas notifikasi HP dari akun ini (HP bisa dipakai orang lain).
+    // Keluar otomatis (ada reason) tetap menerima notifikasi di HP sendiri.
+    if (!reason) await forgetPushDeviceQuietly();
     // scope local: hanya perangkat ini; tetap berhasil walau sesi sudah dicabut di server.
     await supabase?.auth.signOut({ scope: 'local' });
     clearIdle();

@@ -13,6 +13,7 @@ import { can, ROLE_LABEL } from '@/app/permissions';
 import { dateTime } from '@/lib/format';
 import { useAuth } from '@/stores/auth.store';
 import { InstallButton } from '@/components/install/InstallApp';
+import { PushCard } from '@/components/push/PushCard';
 import { prepareLetterhead } from '@/lib/image';
 import { signedUrl } from '@/lib/supabase';
 import { previewLetterhead } from '@/services/letters.service';
@@ -260,6 +261,7 @@ function System() {
           </div>
         </div>
       </Card>
+      <PushCard className="lg:col-span-2" />
       <Card data-card className="lg:col-span-2">
         <CardHeader title="Sesi & perangkat" icon={MonitorSmartphone} />
         <div className="space-y-3 px-5 pb-5 text-[13.5px] leading-relaxed text-ink-2">
