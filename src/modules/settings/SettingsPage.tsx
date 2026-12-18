@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Building2, FileDown, FileText, History, KeyRound, LogOut, MonitorSmartphone, Monitor, Moon, Palette, RefreshCw, Smartphone, Sun, Trash2, Upload, UserRound } from 'lucide-react';
+import { Building2, Camera, FileDown, FileText, History, KeyRound, LogOut, MonitorSmartphone, Monitor, Moon, Palette, RefreshCw, Smartphone, Sun, Trash2, Upload, UserRound } from 'lucide-react';
 import { usePageEnter, useToast } from '@/motion';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Avatar, Button, Card, CardHeader, Choice, Field, Input, Spinner } from '@/components/ui/primitives';
@@ -14,7 +14,7 @@ import { dateTime } from '@/lib/format';
 import { useAuth } from '@/stores/auth.store';
 import { InstallButton } from '@/components/install/InstallApp';
 import { PushCard } from '@/components/push/PushCard';
-import { prepareLetterhead } from '@/lib/image';
+import { prepareAvatar, prepareLetterhead } from '@/lib/image';
 import { signedUrl } from '@/lib/supabase';
 import { previewLetterhead } from '@/services/letters.service';
 import type { ThemePref } from '@/types/models';
@@ -63,10 +63,7 @@ function Profile() {
       <Card data-card>
         <CardHeader title="Profil saya" icon={UserRound} />
         <form onSubmit={submit} className="space-y-4 px-5 pb-5">
-          <div className="flex items-center gap-4">
-            <Avatar name={f.full_name || '?'} size={60} />
-            <div><p className="font-bold">{ROLE_LABEL[me.role]}</p><p className="text-[13px] text-muted">RT {db.neighborhood.rt_number} / RW {db.neighborhood.rw_number}</p></div>
-          </div>
+          <ProfilePhoto name={f.full_name || '?'} />
           <Field label="Nama lengkap" required><Input value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Nomor HP"><Input type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
@@ -83,6 +80,48 @@ function Profile() {
           <p className="text-[12.5px] text-muted">Preferensi disimpan per pengguna. "Sistem" mengikuti pengaturan perangkat Anda.</p>
         </div>
       </Card>
+    </div>
+  );
+}
+
+/** Foto profil: pilih → dipotong persegi & diperkecil di perangkat → unggah. */
+function ProfilePhoto({ name }: { name: string }) {
+  const db = useDatabase();
+  const me = useMe()!;
+  const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const onFile = async (file?: File) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const prepared = await prepareAvatar(file);
+      URL.revokeObjectURL(prepared.preview ?? '');
+      const r = await actions.setAvatar(prepared);
+      toast(r.ok ? 'Foto profil disimpan' : r.error, r.ok ? 'success' : 'error');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  };
+  return (
+    <div className="flex items-center gap-4">
+      <Avatar name={name} photo={me.photo} size={72} />
+      <div className="min-w-0 space-y-2">
+        <div><p className="font-bold">{ROLE_LABEL[me.role]}</p><p className="text-[13px] text-muted">RT {db.neighborhood.rt_number} / RW {db.neighborhood.rw_number}</p></div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="secondary" icon={Camera} loading={busy} onClick={() => input.current?.click()}>{me.photo ? 'Ganti foto' : 'Pasang foto'}</Button>
+          {me.photo ? <Button type="button" size="sm" variant="ghost" icon={Trash2} disabled={busy} onClick={() => setRemoving(true)}>Hapus</Button> : null}
+        </div>
+        <p className="text-[12px] text-muted">Terlihat oleh Anda dan pengurus RT.</p>
+      </div>
+      <input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => onFile(e.target.files?.[0])} />
+      <ConfirmDialog open={removing} onClose={() => setRemoving(false)} tone="red" icon={Trash2} title="Hapus foto profil?" confirmLabel="Hapus"
+        message="Inisial nama akan tampil kembali sebagai pengganti foto."
+        onConfirm={async () => { const r = await actions.removeAvatar(); toast(r.ok ? 'Foto profil dihapus' : r.error, r.ok ? 'success' : 'error'); if (!r.ok) return false; setRemoving(false); }} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
-import { forwardRef, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { LoaderCircle, type LucideIcon } from 'lucide-react';
 import { initials } from '@/lib/format';
+import { useAvatarUrl } from '@/lib/avatars';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -153,15 +154,21 @@ export function useFieldId() {
 
 /* ------------------------------------------------------------ Avatar */
 const AV = ['#2563EB', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#0EA5E9', '#EF4444', '#14B8A6'];
-export function Avatar({ name, size = 36, className }: { name: string; size?: number; className?: string }) {
+/** Lingkaran inisial; bila `photo` (path di bucket avatars) ada, foto ditampilkan di atasnya. */
+export function Avatar({ name, size = 36, className, photo }: { name: string; size?: number; className?: string; photo?: string | null }) {
   const c = AV[[...name].reduce((s, ch) => s + ch.charCodeAt(0), 0) % AV.length];
+  const url = useAvatarUrl(photo);
+  const [broken, setBroken] = useState<string | null>(null);
   return (
     <span
       aria-hidden="true"
-      className={cx('inline-grid shrink-0 place-items-center rounded-full font-bold text-white', className)}
+      className={cx('relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full font-bold text-white', className)}
       style={{ width: size, height: size, background: c, fontSize: size * 0.36 }}
     >
       {initials(name)}
+      {url && broken !== url ? (
+        <img src={url} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(url)} className="absolute inset-0 size-full object-cover" />
+      ) : null}
     </span>
   );
 }

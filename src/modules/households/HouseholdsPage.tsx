@@ -110,7 +110,7 @@ function AdminHouseholds() {
               </div>
               <div className="mt-4 flex items-center justify-between">
                 <span className="flex -space-x-2">
-                  {r.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.full_name} size={28} className="ring-2 ring-card" />)}
+                  {r.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.full_name} photo={L.residentPhoto(m)} size={28} className="ring-2 ring-card" />)}
                   {r.members.length > 4 ? <span className="grid size-7 place-items-center rounded-full bg-panel-2 text-[11px] font-bold text-ink-2 ring-2 ring-card">+{r.members.length - 4}</span> : null}
                 </span>
                 {r.o.status !== 'occupied' ? (
@@ -225,7 +225,7 @@ function HouseDetail({ house, onClose, onEditHouse, onEditKk }: {
                       <ul className="divide-y divide-line">
                         {members.map((m) => (
                           <li key={m.id} className="flex items-center gap-3 px-3.5 py-2.5">
-                            <Avatar name={m.full_name} size={32} />
+                            <Avatar name={m.full_name} photo={L.residentPhoto(m)} size={32} />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-[14px] font-semibold">{m.full_name}</span>
                               <span className="block text-[12px] text-muted">{m.family_relationship ?? '—'} · {m.birth_date ? `${age(m.birth_date)} th` : '—'}{m.occupation ? ` · ${m.occupation}` : ''}</span>
@@ -429,7 +429,7 @@ function MyFamily() {
         <ul className="divide-y divide-line">
           {members.map((m) => (
             <li key={m.id} data-row className="flex items-center gap-3 px-5 py-3.5">
-              <Avatar name={m.full_name} size={42} />
+              <Avatar name={m.full_name} photo={L.residentPhoto(m)} size={42} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-bold">{m.full_name}</span>
                 <span className="block text-[12.5px] text-muted">{m.family_relationship} · {m.birth_date ? `${age(m.birth_date)} tahun` : '—'} · {m.occupation}</span>

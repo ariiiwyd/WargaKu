@@ -36,6 +36,8 @@ export interface Actor {
   residentId: string | null;
   householdId: string | null;
   name: string;
+  /** Path foto profil sendiri (bucket avatars) */
+  photo: string | null;
 }
 
 let loadSeq = 0;
@@ -72,7 +74,7 @@ export function actorOf(db: Database | null): Actor | null {
   const p = db.profiles.find((x) => x.id === userId);
   if (!m || !p) return null;
   const res = m.resident_id ? db.residents.find((x) => x.id === m.resident_id) : db.residents.find((x) => x.user_id === userId);
-  return { userId, role: m.role, residentId: res?.id ?? null, householdId: res?.household_id ?? null, name: p.full_name };
+  return { userId, role: m.role, residentId: res?.id ?? null, householdId: res?.household_id ?? null, name: p.full_name, photo: p.avatar_url };
 }
 
 /* ------------------------------------------------------------ helpers */
@@ -661,6 +663,28 @@ export const actions = {
       await q(sb().from('neighborhoods').update({ letterhead_path: null }).eq('id', nid));
       if (old) await sb().storage.from('letterheads').remove([old]);
     }, 'settings.rt');
+  },
+  /** Pasang/ganti foto profil sendiri; foto lama dihapus setelah yang baru tersimpan. */
+  setAvatar(file: { blob: Blob }) {
+    return run(async ({ db, me }) => {
+      const path = `${me.userId}/${crypto.randomUUID()}.jpg`;
+      const up = await sb().storage.from('avatars').upload(path, file.blob, { contentType: 'image/jpeg', upsert: false });
+      if (up.error) throw up.error;
+      const { error } = await sb().from('profiles').update({ avatar_url: path }).eq('id', me.userId);
+      if (error) {
+        await sb().storage.from('avatars').remove([path]);
+        throw error;
+      }
+      const old = db.profiles.find((p) => p.id === me.userId)?.avatar_url;
+      if (old) await sb().storage.from('avatars').remove([old]);
+    });
+  },
+  removeAvatar() {
+    return run(async ({ db, me }) => {
+      const old = db.profiles.find((p) => p.id === me.userId)?.avatar_url;
+      await q(sb().from('profiles').update({ avatar_url: null }).eq('id', me.userId));
+      if (old) await sb().storage.from('avatars').remove([old]);
+    });
   },
   updateProfile(patch: { full_name: string; phone: string }) {
     return run(async ({ me }) => {

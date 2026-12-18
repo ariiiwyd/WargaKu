@@ -244,7 +244,7 @@ function Detail({ id, onClose, onEdit }: { id: string | null; onClose: () => voi
                     const on = parts.some((p) => p.resident_id === r.id);
                     return (
                       <button key={r.id} onClick={() => toggle(r.id)} aria-pressed={on} className={cx('inline-flex h-10 items-center gap-2 rounded-full border pr-3.5 pl-1.5 text-[13px] font-semibold', on ? 'border-primary bg-primary-soft text-primary-soft-ink' : 'border-line text-ink-2 hover:bg-panel')}>
-                        <Avatar name={r.full_name} size={28} />{r.full_name.split(' ')[0]}{on ? <UserCheck className="size-4" /> : null}
+                        <Avatar name={r.full_name} photo={L.residentPhoto(r)} size={28} />{r.full_name.split(' ')[0]}{on ? <UserCheck className="size-4" /> : null}
                       </button>
                     );
                   })}
@@ -265,7 +265,7 @@ function Detail({ id, onClose, onEdit }: { id: string | null; onClose: () => voi
                   const [label, tone] = ATTENDANCE[p.attendance_status];
                   return (
                     <li key={p.resident_id} className="flex items-center gap-3 px-3.5 py-2.5">
-                      <Avatar name={r?.full_name ?? '?'} size={30} />
+                      <Avatar name={r?.full_name ?? '?'} photo={L.residentPhoto(r)} size={30} />
                       <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{r?.full_name}<span className="ml-1.5 font-normal text-muted">{L.household(r?.household_id)?.house_number}</span></span>
                       {manage && a.status !== 'planned' ? (
                         <Select value={p.attendance_status} onChange={(e) => mark(p.resident_id, e.target.value as AttendanceStatus)} className="h-8 w-auto text-[12.5px]" aria-label="Kehadiran">

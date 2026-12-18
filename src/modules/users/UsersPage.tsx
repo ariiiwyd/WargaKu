@@ -35,7 +35,7 @@ export function UsersPage() {
           <ul className="divide-y divide-line">
             {rows.map(({ m, p, r }) => (
               <li key={m.id} data-row className={cx('flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5', !m.is_active && 'opacity-60')}>
-                <Avatar name={p.full_name} size={42} />
+                <Avatar name={p.full_name} photo={p.avatar_url} size={42} />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 truncate text-[14.5px] font-bold">{p.full_name}{m.user_id === me.userId ? <Badge tone="blue">Anda</Badge> : null}{!m.is_active ? <Badge tone="gray">Nonaktif</Badge> : null}</p>
                   <p className="truncate text-[12.5px] text-muted">{p.email} · Rumah {L.household(r?.household_id)?.house_number ?? '—'}</p>

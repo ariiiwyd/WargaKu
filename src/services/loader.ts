@@ -121,8 +121,8 @@ export async function loadDatabase(userId: string): Promise<Database> {
 
   // Profil: nama semua anggota dari member_names, ditimpa detail profil yang boleh dibaca.
   const profMap = new Map<string, Profile>();
-  for (const n of names) profMap.set(str(n.user_id), { id: str(n.user_id), full_name: str(n.full_name), phone: '', email: '', is_active: !!n.is_active, created_at: '' });
-  for (const p of profs) profMap.set(str(p.id), { id: str(p.id), full_name: str(p.full_name), phone: str(p.phone), email: str(p.email), is_active: !!p.is_active, created_at: str(p.created_at) });
+  for (const n of names) profMap.set(str(n.user_id), { id: str(n.user_id), full_name: str(n.full_name), phone: '', email: '', avatar_url: null, is_active: !!n.is_active, created_at: '' });
+  for (const p of profs) profMap.set(str(p.id), { id: str(p.id), full_name: str(p.full_name), phone: str(p.phone), email: str(p.email), avatar_url: (p.avatar_url as string) || null, is_active: !!p.is_active, created_at: str(p.created_at) });
 
   const memberships: Membership[] = role === 'ketua_rt'
     ? mems.map((x) => ({ id: str(x.id), user_id: str(x.user_id), role: x.role as Role, resident_id: (x.resident_id as string) ?? null, is_active: !!x.is_active }))

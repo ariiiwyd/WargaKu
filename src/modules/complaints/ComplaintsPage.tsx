@@ -131,7 +131,7 @@ function Detail({ id, onClose }: { id: string | null; onClose: () => void }) {
               <ol className="space-y-3">
                 {c.updates.map((u, i) => (
                   <li key={i} className="flex gap-3">
-                    <Avatar name={L.userName(u.by)} size={32} />
+                    <Avatar name={L.userName(u.by)} photo={L.userPhoto(u.by)} size={32} />
                     <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-panel px-3.5 py-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[13px] font-bold">{L.userName(u.by)}</span>

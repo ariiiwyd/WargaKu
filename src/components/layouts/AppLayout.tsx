@@ -176,7 +176,7 @@ function Sidebar({ items, pathname, collapsed }: { items: NavItem[]; pathname: s
 
       <div className="border-t border-navy-line p-3">
         <div className={cx('flex items-center gap-3 rounded-xl p-2', collapsed && 'justify-center')}>
-          <Avatar name={me.name} size={38} className="ring-2 ring-white/10" />
+          <Avatar name={me.name} photo={me.photo} size={38} className="ring-2 ring-white/10" />
           {!collapsed ? (
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[13.5px] font-bold text-white">{me.name}</p>
@@ -295,7 +295,7 @@ function TopBar() {
             className="w-64"
             trigger={({ toggle, open }) => (
               <button onClick={toggle} aria-expanded={open} aria-label="Menu akun" className="ml-1 flex items-center gap-2 rounded-xl p-1 pr-2 hover:bg-panel">
-                <Avatar name={me.name} size={34} />
+                <Avatar name={me.name} photo={me.photo} size={34} />
                 <span className="hidden text-left leading-tight sm:block">
                   <span className="block max-w-[140px] truncate text-[13px] font-bold text-ink">{me.name}</span>
                   <span className="block text-[11.5px] text-muted">{ROLE_LABEL[me.role]}</span>
@@ -431,7 +431,7 @@ function MoreMenu({ items, pathname, onClose }: { items: NavItem[]; pathname: st
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-        <Avatar name={me.name} size={42} />
+        <Avatar name={me.name} photo={me.photo} size={42} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold">{me.name}</p>
           <p className="text-xs text-muted">{ROLE_LABEL[me.role]}</p>

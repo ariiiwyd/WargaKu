@@ -50,3 +50,31 @@ export async function prepareLetterhead(file: File): Promise<PreparedFile> {
   if (blob.size > 2_000_000) throw new Error('Gambar kop terlalu besar (maks 2 MB). Gunakan JPG atau perkecil gambarnya.');
   return { blob, ext: png ? 'png' : 'jpg', preview: URL.createObjectURL(blob), name: file.name };
 }
+
+/** Foto profil: dipotong persegi dari tengah, 512px, JPEG (maks 500 KB). */
+export async function prepareAvatar(file: File): Promise<PreparedFile> {
+  if (!file.type.startsWith('image/')) throw new Error('Pilih file gambar (JPG, PNG, atau WEBP)');
+  if (file.size > 15_000_000) throw new Error('Ukuran gambar maksimal 15 MB');
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    throw new Error('Gambar tidak bisa dibaca. Coba foto lain atau format JPG.');
+  }
+  const side = Math.min(bmp.width, bmp.height);
+  if (side < 64) throw new Error('Foto terlalu kecil. Gunakan foto minimal 64×64 piksel.');
+  const out = Math.min(512, side);
+  const c = document.createElement('canvas');
+  c.width = c.height = out;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out, out);
+  ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
+  let blob: Blob | null = null;
+  for (const q of [0.85, 0.7, 0.55]) {
+    blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Gagal memproses foto'))), 'image/jpeg', q));
+    if (blob.size <= 500_000) break;
+  }
+  if (!blob || blob.size > 500_000) throw new Error('Foto terlalu besar setelah diperkecil. Coba foto lain.');
+  return { blob, ext: 'jpg', preview: URL.createObjectURL(blob), name: file.name };
+}

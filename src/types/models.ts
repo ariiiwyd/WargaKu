@@ -39,6 +39,8 @@ export interface Profile {
   full_name: string;
   phone: string;
   email: string;
+  /** Path foto profil di bucket privat "avatars" (bukan URL) */
+  avatar_url: string | null;
   is_active: boolean;
   created_at: string;
 }

@@ -33,6 +33,10 @@ export function useLookups() {
       },
       profile: (id: string | null | undefined) => (id ? profiles.get(id) : undefined),
       userName: (id: string | null | undefined) => (id ? profiles.get(id)?.full_name ?? 'Sistem' : '—'),
+      /** Path foto profil sebuah akun (null bila tidak ada / tidak boleh dilihat). */
+      userPhoto: (id: string | null | undefined) => (id ? profiles.get(id)?.avatar_url ?? null : null),
+      /** Path foto profil warga yang punya akun. */
+      residentPhoto: (r: Resident | null | undefined) => (r?.user_id ? profiles.get(r.user_id)?.avatar_url ?? null : null),
       headOf: (h: Household | undefined) => (h?.head_resident_id ? residents.get(h.head_resident_id) : undefined),
       letterType: (id: string) => db.letterTypes.find((t) => t.id === id),
       duesType: (id: string) => db.duesTypes.find((t) => t.id === id),

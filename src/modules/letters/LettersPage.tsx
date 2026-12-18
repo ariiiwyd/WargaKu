@@ -200,7 +200,7 @@ function LetterDetail({ id, onClose }: { id: string | null; onClose: () => void 
                   <section data-sheet-item>
                     <p className="mb-2.5 text-[13px] font-semibold text-ink-2">Pemohon</p>
                     <div className="flex items-center gap-3 rounded-2xl border border-line p-3.5">
-                      <Avatar name={r.full_name} size={42} />
+                      <Avatar name={r.full_name} photo={L.residentPhoto(r)} size={42} />
                       <div className="min-w-0">
                         <p className="truncate font-bold">{r.full_name}</p>
                         <p className="text-[12.5px] text-muted">Rumah {L.household(r.household_id)?.house_number} · {r.family_relationship}{admin ? ` · NIK ${maskId(r.nik)}` : ''}</p>

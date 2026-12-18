@@ -149,7 +149,7 @@ export function ResidentsPage() {
                     <tr key={r.id} data-item data-row className="hover:bg-panel/50">
                       <Td>
                         <button onClick={() => setViewing(r)} className="flex items-center gap-3 text-left">
-                          <Avatar name={r.full_name} size={34} />
+                          <Avatar name={r.full_name} photo={L.residentPhoto(r)} size={34} />
                           <span>
                             <span className="block font-semibold text-ink hover:text-primary">{r.full_name}</span>
                             <span className="block text-[12.5px] text-muted">{r.occupation}</span>
@@ -177,7 +177,7 @@ export function ResidentsPage() {
               {list.rows.map((r) => (
                 <li key={r.id} data-row>
                   <button onClick={() => setViewing(r)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
-                    <Avatar name={r.full_name} size={40} />
+                    <Avatar name={r.full_name} photo={L.residentPhoto(r)} size={40} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14.5px] font-bold text-ink">{r.full_name}</span>
                       <span className="block truncate text-[12.5px] text-muted">
@@ -313,7 +313,7 @@ function ResidentDetail({ resident, onClose, onEdit, reveal, manage }: { residen
       {r ? (
         <div className="flex h-full flex-col">
           <div className="flex items-center gap-4 border-b border-line px-6 py-5">
-            <Avatar name={r.full_name} size={56} />
+            <Avatar name={r.full_name} photo={L.residentPhoto(r)} size={56} />
             <div className="min-w-0">
               <h2 className="truncate text-[18px] font-bold">{r.full_name}</h2>
               <p className="text-[13px] text-muted">{r.family_relationship} · Rumah {hh?.house_number}</p>

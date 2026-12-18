@@ -101,7 +101,7 @@ function Patrol() {
                 <li key={s.id} data-row className={cx('rounded-2xl p-3.5', tonight ? 'bg-navy text-white' : 'border border-line bg-panel/40')}>
                   <p className={cx('text-[12px] font-semibold', tonight ? 'text-navy-ink' : 'text-muted')}>{tonight ? 'Malam ini' : wd(s.patrol_date)} · {dateShort(s.patrol_date)}</p>
                   <p className="mt-0.5 text-[15px] font-extrabold">{t?.name ?? 'Regu tidak ditemukan'}</p>
-                  <div className="mt-2 flex -space-x-2">{(t?.member_ids ?? []).slice(0, 6).map((m) => <Avatar key={m} name={L.resident(m)?.full_name ?? '?'} size={26} className={tonight ? 'ring-2 ring-navy' : 'ring-2 ring-card'} />)}</div>
+                  <div className="mt-2 flex -space-x-2">{(t?.member_ids ?? []).slice(0, 6).map((m) => <Avatar key={m} name={L.resident(m)?.full_name ?? '?'} photo={L.residentPhoto(L.resident(m))} size={26} className={tonight ? 'ring-2 ring-navy' : 'ring-2 ring-card'} />)}</div>
                 </li>
               );
             })}
@@ -323,7 +323,7 @@ function TeamsCard() {
                 const r = L.resident(m);
                 return (
                   <li key={m} className={cx('inline-flex items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1 text-[12.5px] font-semibold', m === t.leader_resident_id ? 'bg-primary-soft text-primary-soft-ink' : 'bg-panel text-ink-2')}>
-                    <Avatar name={r?.full_name ?? '?'} size={22} />
+                    <Avatar name={r?.full_name ?? '?'} photo={L.residentPhoto(r)} size={22} />
                     {r ? r.full_name.split(' ').slice(0, 2).join(' ') : 'Warga'}
                     {m === t.leader_resident_id ? ' · Ketua' : ''}
                   </li>
@@ -446,7 +446,7 @@ function TeamForm({ value, onClose }: { value: PatrolTeam | 'new' | null; onClos
                   <li key={r.id}>
                     <label className={cx('flex cursor-pointer items-center gap-3 px-3.5 py-2.5', on && 'bg-primary-soft/50')}>
                       <input type="checkbox" checked={on} onChange={() => (toggleMember(r.id), setErr(''))} className="size-4 accent-[var(--primary)]" />
-                      <Avatar name={r.full_name} size={28} />
+                      <Avatar name={r.full_name} photo={L.residentPhoto(r)} size={28} />
                       <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{r.full_name}</span>
                       <span className="text-[12.5px] text-muted">{house}</span>
                     </label>
