@@ -15,6 +15,8 @@ import { dateTime, maskId, relative } from '@/lib/format';
 import { generateLetterPdf } from '@/services/letters.service';
 import { fieldLabel, templateAt } from '@/lib/letterTemplate';
 import { LetterTypesTab } from './LetterTypes';
+import { AttachmentList, AttachmentPicker } from './LetterAttachments';
+import type { PreparedFile } from '@/lib/image';
 import type { LetterField, LetterRequest, RequestStatus } from '@/types/models';
 
 type TabKey = 'all' | 'submitted' | 'review' | 'revision' | 'done' | 'rejected' | 'types';
@@ -211,6 +213,8 @@ function LetterDetail({ id, onClose }: { id: string | null; onClose: () => void 
                     <Info label="Diajukan">{dateTime(l.created_at)}</Info>
                     <Info label="Pemeriksa">{l.reviewed_by ? L.userName(l.reviewed_by) : 'Belum diperiksa'}</Info>
                   </dl>
+                  {t.attachment_note && ['submitted', 'revision'].includes(l.status) ? <p className="-mb-3 text-[12.5px] text-muted" data-sheet-item>Lampiran yang diminta: {t.attachment_note}</p> : null}
+                  <AttachmentList letter={l} editable={['submitted', 'revision'].includes(l.status)} />
                   <section data-sheet-item>
                     <p className="mb-2.5 text-[13px] font-semibold text-ink-2">Riwayat status</p>
                     <ol className="relative border-l-2 border-line pl-5">
@@ -287,6 +291,8 @@ function FixForm({ letter, onDone }: { letter: LetterRequest; onDone: () => void
     e.preventDefault();
     const missing = missingField(fields, fd);
     if (missing) return setErr(`${missing} wajib diisi`);
+    const type = L.letterType(letter.letter_type_id);
+    if (type?.attachment_required && !letter.attachments.length) return setErr(`Lampirkan ${type.attachment_note || 'dokumen pendukung'}`);
     const r = await actions.resubmitLetter(letter.id, purpose, cleanForm(fd));
     if (!r.ok) return setErr(r.error);
     toast('Permohonan dikirim ulang');
@@ -296,6 +302,7 @@ function FixForm({ letter, onDone }: { letter: LetterRequest; onDone: () => void
     <form onSubmit={submit} className="space-y-4" noValidate>
       <Field label="Keperluan" required><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} /></Field>
       <ExtraFields fields={[...fields, ...legacy.map((k) => ({ key: k, label: fieldLabel([], k), required: false }))]} value={fd} onChange={(v) => (setFd(v), setErr(''))} />
+      <AttachmentList letter={letter} editable />
       {err ? <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-[13.5px] font-medium text-danger-ink">{err}</p> : null}
       <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={onDone}>Batal</Button><Button type="submit" icon={Send}>Kirim ulang</Button></div>
     </form>
@@ -329,9 +336,10 @@ function RequestForm({ open, onClose }: { open: boolean; onClose: () => void }) 
   const [resident, setResident] = useState('');
   const [purpose, setPurpose] = useState('');
   const [fd, setFd] = useState<Record<string, string>>({});
+  const [files, setFiles] = useState<PreparedFile[]>([]);
   const [err, setErr] = useState('');
   useEffect(() => {
-    if (open) (setType(''), setResident(me.residentId ?? ''), setPurpose(''), setFd({}), setErr(''));
+    if (open) (setType(''), setResident(me.residentId ?? ''), setPurpose(''), setFd({}), setFiles([]), setErr(''));
   }, [open, me.residentId]);
   const pool = admin ? db.residents.filter((r) => r.is_active) : db.residents.filter((r) => r.household_id === me.householdId && r.is_active);
   const lt = db.letterTypes.find((t) => t.id === type);
@@ -340,9 +348,10 @@ function RequestForm({ open, onClose }: { open: boolean; onClose: () => void }) 
     e.preventDefault();
     const missing = lt && missingField(lt.fields, fd);
     if (missing) return setErr(`${missing} wajib diisi`);
-    const r = await actions.submitLetter({ letter_type_id: type, resident_id: resident, purpose, form_data: cleanForm(fd) });
+    const r = await actions.submitLetter({ letter_type_id: type, resident_id: resident, purpose, form_data: cleanForm(fd), files });
     if (!r.ok) return setErr(r.error);
-    toast(`Permohonan ${r.data.request_number} terkirim ke Sekretaris`);
+    if (r.data.attachError) toast(`Permohonan ${r.data.request_number} terkirim, tetapi lampiran gagal diunggah (${r.data.attachError}). Tambahkan lagi dari detail permohonan.`, 'error');
+    else toast(`Permohonan ${r.data.request_number} terkirim ke Sekretaris`);
     onClose();
   };
 
@@ -374,6 +383,7 @@ function RequestForm({ open, onClose }: { open: boolean; onClose: () => void }) 
               <Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Contoh: Persyaratan pendaftaran BPJS Kesehatan" />
             </Field>
             {lt ? <ExtraFields fields={lt.fields} value={fd} onChange={(v) => (setFd(v), setErr(''))} /> : null}
+            {lt ? <AttachmentPicker files={files} onChange={(f) => (setFiles(f), setErr(''))} note={lt.attachment_note} required={lt.attachment_required} /> : null}
             {err ? <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-[13.5px] font-medium text-danger-ink">{err}</p> : null}
           </div>
         </DialogShell>

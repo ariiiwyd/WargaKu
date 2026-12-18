@@ -16,6 +16,8 @@ interface Draft {
   description: string;
   fields: LetterField[];
   body: string;
+  attachment_note: string;
+  attachment_required: boolean;
 }
 
 /** Tab "Jenis surat": Ketua RT & Sekretaris mengatur jenis surat, isian tambahan, dan kalimat isi surat. */
@@ -27,8 +29,8 @@ export function LetterTypesTab() {
   const used = (id: string) => db.letters.filter((l) => l.letter_type_id === id).length;
   const open = (t?: LetterType) =>
     setEdit(t
-      ? { id: t.id, code: t.code, name: t.name, description: t.description, fields: t.fields, body: currentTemplate(db.letterTemplates, t.id)?.body ?? FALLBACK_BODY }
-      : { code: '', name: '', description: '', fields: [], body: '' });
+      ? { id: t.id, code: t.code, name: t.name, description: t.description, fields: t.fields, body: currentTemplate(db.letterTemplates, t.id)?.body ?? FALLBACK_BODY, attachment_note: t.attachment_note, attachment_required: t.attachment_required }
+      : { code: '', name: '', description: '', fields: [], body: '', attachment_note: '', attachment_required: false });
 
   return (
     <>
@@ -49,7 +51,7 @@ export function LetterTypesTab() {
               </div>
               <p className="mt-3 line-clamp-3 text-[13px] leading-relaxed text-ink-2">{tpl?.body ?? 'Belum ada isi surat; memakai kalimat umum.'}</p>
               <p className="mt-3 text-[12px] text-muted">
-                {t.fields.length ? `${t.fields.length} isian tambahan` : 'Tanpa isian tambahan'} · {used(t.id)} permohonan{tpl ? ` · isi versi ${tpl.version}` : ''}
+                {t.fields.length ? `${t.fields.length} isian tambahan` : 'Tanpa isian tambahan'}{t.attachment_note ? ` · lampiran ${t.attachment_required ? 'wajib' : 'opsional'}` : ''} · {used(t.id)} permohonan{tpl ? ` · isi versi ${tpl.version}` : ''}
               </p>
               <div className="mt-auto flex flex-wrap gap-2 pt-4">
                 <Button size="sm" variant="secondary" onClick={() => open(t)}>Ubah</Button>
@@ -106,7 +108,7 @@ function LetterTypeForm({ draft, onClose }: { draft: Draft | null; onClose: () =
     set({ body: f.body.slice(0, start) + token + f.body.slice(end) });
     requestAnimationFrame(() => (el.focus(), el.setSelectionRange(start + token.length, start + token.length)));
   };
-  const asType = (x: Draft): LetterType => ({ id: x.id ?? 'baru', code: x.code.trim().toUpperCase(), name: x.name.trim() || 'Surat Keterangan', description: x.description, fields: x.fields, is_active: true });
+  const asType = (x: Draft): LetterType => ({ id: x.id ?? 'baru', code: x.code.trim().toUpperCase(), name: x.name.trim() || 'Surat Keterangan', description: x.description, fields: x.fields, attachment_note: x.attachment_note, attachment_required: x.attachment_required, is_active: true });
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -177,6 +179,16 @@ function LetterTypeForm({ draft, onClose }: { draft: Draft | null; onClose: () =
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addField())} />
                   <Button type="button" size="sm" variant="secondary" icon={Plus} onClick={addField} disabled={!newField.trim()} className="h-10">Tambah</Button>
                 </div>
+              </div>
+
+              <div className="grid gap-2" data-field>
+                <Field label="Lampiran yang diminta" hint="Kosongkan bila tidak perlu lampiran. Tampil di form pengajuan.">
+                  <Input value={f.attachment_note} onChange={(e) => set({ attachment_note: e.target.value })} placeholder="Foto KTP dan Kartu Keluarga" />
+                </Field>
+                <label className="flex items-center gap-2 text-[13.5px] font-semibold text-ink-2">
+                  <input type="checkbox" checked={f.attachment_required} className="size-4 accent-[var(--primary)]" onChange={(e) => set({ attachment_required: e.target.checked })} />
+                  Wajib dilampirkan sebelum permohonan bisa dikirim
+                </label>
               </div>
 
               <Field label="Isi surat" required htmlFor={`${id}-body`} hint="Muncul setelah data diri pemohon. Pisahkan paragraf dengan baris kosong.">

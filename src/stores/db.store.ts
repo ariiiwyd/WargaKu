@@ -11,6 +11,7 @@ import type {
   LetterField, PaymentMethod, Resident, Result, Role, SecurityIncident,
 } from '@/types/models';
 import { currentTemplate } from '@/lib/letterTemplate';
+import { safeFileName, type PreparedFile } from '@/lib/image';
 import { can, ROLE_LABEL, type Action } from '@/app/permissions';
 import { useAuth } from './auth.store';
 import { friendlyError, sb } from '@/lib/supabase';
@@ -106,6 +107,20 @@ const required = (v: unknown, label: string) => {
 };
 const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
 
+/** Unggah lampiran surat ke bucket privat, lalu catat di letter_attachments (path acak, nama disamarkan). */
+async function uploadAttachments(nid: string, requestId: string, files: PreparedFile[]) {
+  for (const f of files) {
+    const path = `${nid}/${requestId}/${crypto.randomUUID()}.${f.ext}`;
+    const up = await sb().storage.from('letter-attachments').upload(path, f.blob, { contentType: f.blob.type || undefined, upsert: false });
+    if (up.error) throw up.error;
+    const { error } = await sb().from('letter_attachments').insert({ neighborhood_id: nid, request_id: requestId, storage_path: path, file_name: safeFileName(f.name) });
+    if (error) {
+      await sb().storage.from('letter-attachments').remove([path]);
+      throw error;
+    }
+  }
+}
+
 /* =================================================================== */
 /*                               AKSI                                   */
 /* =================================================================== */
@@ -181,8 +196,11 @@ export const actions = {
   },
 
   /* ---------------- Surat ---------------- */
-  submitLetter(input: { letter_type_id: string; resident_id: string; purpose: string; form_data: Record<string, string> }) {
+  submitLetter(input: { letter_type_id: string; resident_id: string; purpose: string; form_data: Record<string, string>; files?: PreparedFile[] }) {
     return run(async ({ db, me, nid }) => {
+      const type = db.letterTypes.find((t) => t.id === input.letter_type_id);
+      if (type?.attachment_required && !input.files?.length) throw new Error(`Lampirkan ${type.attachment_note || 'dokumen pendukung'}`);
+      if ((input.files?.length ?? 0) > 5) throw new Error('Maksimal 5 lampiran per permohonan');
       required(input.letter_type_id, 'Jenis surat');
       required(input.resident_id, 'Pemohon');
       required(input.purpose, 'Keperluan');
@@ -191,18 +209,46 @@ export const actions = {
       if (!can(me.role, 'letters.review') && res?.household_id !== me.householdId) throw new Error('Anda hanya dapat mengajukan surat untuk anggota keluarga sendiri');
       const row = await q(sb().from('letter_requests').insert({
         neighborhood_id: nid, letter_type_id: input.letter_type_id, resident_id: input.resident_id, purpose: input.purpose.trim(), form_data: input.form_data,
-      }).select('id, request_number').single());
-      return row as { id: string; request_number: string };
+      }).select('id, request_number').single()) as { id: string; request_number: string };
+      // Permohonan sudah tersimpan; lampiran yang gagal bisa ditambahkan lagi dari detail.
+      let attachError: string | null = null;
+      try {
+        await uploadAttachments(nid, row.id, input.files ?? []);
+      } catch (e) {
+        attachError = friendlyError(e);
+      }
+      return { ...row, attachError };
     }, 'letters.request');
   },
+  /** Tambah lampiran ke permohonan yang belum diteruskan / sedang perlu perbaikan. */
+  addLetterAttachments(requestId: string, files: PreparedFile[]) {
+    return run(async ({ db, nid }) => {
+      const l = db.letters.find((x) => x.id === requestId);
+      if (!l) throw new Error('Permohonan tidak ditemukan');
+      if (l.status !== 'submitted' && l.status !== 'revision') throw new Error('Lampiran tidak bisa diubah setelah permohonan diteruskan');
+      if (l.attachments.length + files.length > 5) throw new Error('Maksimal 5 lampiran per permohonan');
+      await uploadAttachments(nid, requestId, files);
+    });
+  },
+  removeLetterAttachment(requestId: string, attachmentId: string) {
+    return run(async ({ db }) => {
+      const a = db.letters.find((x) => x.id === requestId)?.attachments.find((x) => x.id === attachmentId);
+      if (!a) throw new Error('Lampiran tidak ditemukan');
+      const { data, error } = await sb().from('letter_attachments').delete().eq('id', a.id).select('id');
+      if (error) throw error;
+      if (!data?.length) throw new Error('Lampiran hanya bisa dihapus oleh pengunggahnya selama permohonan belum diteruskan');
+      await sb().storage.from('letter-attachments').remove([a.path]);
+    });
+  },
   /** Tambah / ubah jenis surat. Kalimat isi yang berubah disimpan sebagai versi baru. */
-  saveLetterType(input: { id?: string; code: string; name: string; description: string; fields: LetterField[]; body: string }) {
+  saveLetterType(input: { id?: string; code: string; name: string; description: string; fields: LetterField[]; body: string; attachment_note: string; attachment_required: boolean }) {
     return run(async ({ db, nid }) => {
       const code = input.code.trim().toUpperCase();
       required(input.name, 'Nama surat');
       if (!/^[A-Z0-9]{2,10}$/.test(code)) throw new Error('Kode surat 2–10 huruf kapital/angka, tanpa spasi (contoh: SKK)');
       const body = input.body.trim();
       if (body.length < 20) throw new Error('Isi surat minimal 20 karakter');
+      if (input.attachment_required && !input.attachment_note.trim()) throw new Error('Tulis lampiran apa yang wajib dilampirkan');
       const fields = input.fields.map((f) => ({ key: f.key, label: f.label.trim(), required: f.required })).filter((f) => f.label);
       const keys = new Set<string>();
       for (const f of fields) {
@@ -211,7 +257,7 @@ export const actions = {
         keys.add(f.key);
       }
       if (db.letterTypes.some((t) => t.code === code && t.id !== input.id)) throw new Error(`Kode ${code} sudah dipakai jenis surat lain`);
-      const row = { name: input.name.trim(), description: input.description.trim(), required_fields: fields };
+      const row = { name: input.name.trim(), description: input.description.trim(), required_fields: fields, attachment_note: input.attachment_note.trim(), attachment_required: input.attachment_required };
       let id = input.id;
       if (id) await q(sb().from('letter_types').update(row).eq('id', id));
       else id = (await q<{ id: string }>(sb().from('letter_types').insert({ ...row, neighborhood_id: nid, code }).select('id').single())).id;

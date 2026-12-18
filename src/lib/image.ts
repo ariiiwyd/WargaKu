@@ -25,6 +25,12 @@ export async function prepareProof(file: File, max = 1600, quality = 0.8): Promi
   return { blob, ext: 'jpg', preview: URL.createObjectURL(blob), name: file.name };
 }
 
+/** Nama file untuk ditampilkan: deret angka panjang (mis. NIK/KK) disamarkan, maks 120 karakter. */
+export function safeFileName(name: string) {
+  const clean = name.replace(/\d{6,}/g, '•••').replace(/[\u0000-\u001f]/g, '').trim();
+  return (clean || 'lampiran').slice(0, 120);
+}
+
 /** Siapkan gambar kop surat: lebar maks 2400px; PNG tetap PNG (garis & teks tajam), selain itu JPEG. */
 export async function prepareLetterhead(file: File): Promise<PreparedFile> {
   if (!['image/png', 'image/jpeg'].includes(file.type)) throw new Error('Format kop surat harus PNG atau JPG');

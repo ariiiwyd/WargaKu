@@ -182,7 +182,7 @@ export async function previewLetterType(rt: Neighborhood, type: LetterType, body
     letter: {
       id: 'contoh', resident_id: 'contoh', letter_type_id: type.id, request_number: 'REQ-CONTOH', purpose: 'Contoh keperluan pemohon',
       form_data: sample, status: 'approved', reviewed_by: null, review_note: null, approved_by: null, letter_number: `001/RT.${rt.rt_number}/XII/2026`,
-      rejection_reason: null, created_by: '', created_at: now, completed_at: now, approved_at: now, history: [],
+      rejection_reason: null, created_by: '', created_at: now, completed_at: now, approved_at: now, attachments: [], history: [],
     },
     resident: {
       full_name: 'Nama Pemohon', nik: '3201xxxxxxxxxxxx', birth_place: 'Kota', birth_date: '1990-01-01', gender: 'L', occupation: 'Karyawan swasta', joined_at: '2020-01-01',

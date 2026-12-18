@@ -106,6 +106,9 @@ export interface LetterType {
   name: string;
   description: string;
   fields: LetterField[];
+  /** Lampiran yang diminta dari pemohon, mis. "Foto KTP dan KK" */
+  attachment_note: string;
+  attachment_required: boolean;
   is_active: boolean;
 }
 
@@ -115,6 +118,15 @@ export interface LetterTemplate {
   letter_type_id: string;
   body: string;
   version: number;
+  created_at: string;
+}
+
+/** Dokumen pendukung permohonan surat (bucket privat letter-attachments). */
+export interface LetterAttachment {
+  id: string;
+  path: string;
+  name: string;
+  uploaded_by: string;
   created_at: string;
 }
 
@@ -143,6 +155,7 @@ export interface LetterRequest {
   completed_at: string | null;
   /** Waktu disetujui Ketua RT; menentukan versi isi surat yang dipakai. */
   approved_at: string | null;
+  attachments: LetterAttachment[];
   history: LetterHistory[];
 }
 

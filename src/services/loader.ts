@@ -7,7 +7,7 @@
  */
 import { sb } from '@/lib/supabase';
 import type {
-  AuditLog, Database, House, Household, LetterHistory, Membership, Notification, PatrolTeam, Profile, Resident, Role,
+  AuditLog, Database, House, Household, LetterAttachment, LetterHistory, Membership, Notification, PatrolTeam, Profile, Resident, Role,
 } from '@/types/models';
 
 export class NoMembershipError extends Error {
@@ -74,6 +74,7 @@ export async function loadDatabase(userId: string): Promise<Database> {
 
   const housesP = rows(byNid('houses').order('house_number'));
   const templatesP = rows(byNid('letter_templates').order('version'));
+  const attachmentsP = rows(byNid('letter_attachments').order('created_at'));
   const remindersP = adm || role === 'bendahara' ? rows(byNid('dues_reminders').order('created_at', { ascending: false }).limit(1000)) : Promise.resolve([] as Row[]);
   const [
     nb, settings, names, mems, profs, hhs, residentsFull, residentsDir, rHist, lTypes, letters, lHist, dTypes, invoices,
@@ -165,6 +166,9 @@ export async function loadDatabase(userId: string): Promise<Database> {
   const teamMembers = new Map<string, string[]>();
   for (const t of tMembers) teamMembers.set(str(t.team_id), [...(teamMembers.get(str(t.team_id)) ?? []), str(t.resident_id)]);
 
+  const attachBy = new Map<string, LetterAttachment[]>();
+  for (const a of await attachmentsP) attachBy.set(str(a.request_id), [...(attachBy.get(str(a.request_id)) ?? []), { id: str(a.id), path: str(a.storage_path), name: str(a.file_name), uploaded_by: str(a.uploaded_by), created_at: str(a.created_at) }]);
+
   const pc = pubCash[0];
   return {
     version: 1,
@@ -185,6 +189,7 @@ export async function loadDatabase(userId: string): Promise<Database> {
     })),
     letterTypes: lTypes.map((t) => ({
       id: str(t.id), code: str(t.code), name: str(t.name), description: str(t.description), is_active: !!t.is_active,
+      attachment_note: str(t.attachment_note), attachment_required: !!t.attachment_required,
       fields: (Array.isArray(t.required_fields) ? (t.required_fields as Row[]) : [])
         .filter((f) => f && f.key && f.label)
         .map((f) => ({ key: str(f.key), label: str(f.label), required: !!f.required })),
@@ -195,7 +200,7 @@ export async function loadDatabase(userId: string): Promise<Database> {
       form_data: (l.form_data as Record<string, string>) ?? {}, status: l.status as never, reviewed_by: (l.reviewed_by as string) ?? null,
       review_note: (l.review_note as string) ?? null, approved_by: (l.approved_by as string) ?? null, letter_number: (l.letter_number as string) ?? null,
       rejection_reason: (l.rejection_reason as string) ?? null, created_by: str(l.created_by), created_at: str(l.created_at),
-      completed_at: (l.completed_at as string) ?? (l.approved_at as string) ?? null, approved_at: (l.approved_at as string) ?? null, history: histBy.get(str(l.id)) ?? [],
+      completed_at: (l.completed_at as string) ?? (l.approved_at as string) ?? null, approved_at: (l.approved_at as string) ?? null, attachments: attachBy.get(str(l.id)) ?? [], history: histBy.get(str(l.id)) ?? [],
     })),
     duesTypes: dTypes.map((t) => ({ id: str(t.id), name: str(t.name), description: str(t.description), amount: num(t.amount), billing_period: t.billing_period as never, billing_unit: t.billing_unit === 'kk' ? 'kk' : 'rumah', is_active: !!t.is_active })),
     reminders: (await remindersP).map((r) => ({
