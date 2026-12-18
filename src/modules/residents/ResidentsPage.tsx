@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { Download, Eye, EyeOff, History, Pencil, Plus, UserRound, Users } from 'lucide-react';
+import { Download, Eye, EyeOff, FileSpreadsheet, History, Pencil, Plus, UserRound, Users } from 'lucide-react';
 import { Sheet, usePageEnter, useToast, useFlip } from '@/motion';
 import { PageHeader, Magnetic } from '@/components/ui/PageHeader';
 import { Avatar, Badge, Button, Card, Field, Info, Input, Select, EmptyState, cx } from '@/components/ui/primitives';
@@ -12,6 +12,8 @@ import { can } from '@/app/permissions';
 import { age, dateLong, dateTime, maskId } from '@/lib/format';
 import { exportXlsx } from '@/services/export.service';
 import type { Resident, ResidentStatus } from '@/types/models';
+import { RELATIONS } from '@/lib/residentImport';
+import { ImportResidents } from './ImportResidents';
 
 type Filter = 'aktif' | 'tetap' | 'kontrak' | 'pendatang' | 'nonaktif';
 
@@ -30,6 +32,7 @@ export function ResidentsPage() {
   const [gender, setGender] = useState<'all' | 'L' | 'P'>('all');
   const [editing, setEditing] = useState<Partial<Resident> | null>(null);
   const [viewing, setViewing] = useState<Resident | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const base = useMemo(
     () =>
@@ -78,6 +81,7 @@ export function ResidentsPage() {
         description={sensitive ? 'Kelola data individu warga. NIK disembunyikan secara bawaan dan hanya ditampilkan saat diperlukan.' : 'Direktori warga RT. NIK dan nomor KK tidak ditampilkan untuk peran Anda.'}
         actions={
           <>
+            {manage ? <Button variant="secondary" icon={FileSpreadsheet} onClick={() => setImporting(true)}>Impor Excel</Button> : null}
             {can(me.role, 'residents.export') ? <Button variant="secondary" icon={Download} onClick={doExport}>Ekspor Excel</Button> : null}
             {manage ? (
               <Magnetic>
@@ -195,12 +199,12 @@ export function ResidentsPage() {
 
       <ResidentForm value={editing} onClose={() => setEditing(null)} />
       <ResidentDetail resident={viewing} onClose={() => setViewing(null)} onEdit={(r) => (setViewing(null), setEditing(r))} reveal={sensitive} manage={manage} />
+      {manage ? <ImportResidents open={importing} onClose={() => setImporting(false)} /> : null}
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ Form */
-const RELATIONS = ['Kepala Keluarga', 'Istri', 'Suami', 'Anak', 'Orang Tua', 'Menantu', 'Cucu', 'Famili Lain'];
 
 function ResidentForm({ value, onClose }: { value: Partial<Resident> | null; onClose: () => void }) {
   const db = useDatabase();

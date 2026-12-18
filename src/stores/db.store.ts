@@ -12,6 +12,7 @@ import type {
 } from '@/types/models';
 import { currentTemplate } from '@/lib/letterTemplate';
 import { safeFileName, type PreparedFile } from '@/lib/image';
+import type { ImportRow } from '@/lib/residentImport';
 import { can, ROLE_LABEL, type Action } from '@/app/permissions';
 import { useAuth } from './auth.store';
 import { friendlyError, sb } from '@/lib/supabase';
@@ -147,6 +148,14 @@ export const actions = {
         await q(sb().from('households').update({ head_resident_id: id }).eq('id', hh.id));
       }
       return id;
+    }, 'residents.manage');
+  },
+
+  /** Impor warga dari Excel dalam satu transaksi database; hasil per baris. */
+  importResidents(rows: ImportRow[]) {
+    return run(async ({ nid }) => {
+      const out = await rpc<{ row_no: number; result: 'created' | 'skipped' | 'error'; message: string | null }[]>('import_residents', { p_neighborhood_id: nid, p_rows: rows });
+      return out;
     }, 'residents.manage');
   },
 
