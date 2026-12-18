@@ -30,12 +30,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - uses: supabase/setup-cli@v1
+          package-manager-cache: false
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.7.0
       - run: npm ci --ignore-scripts
@@ -52,7 +52,7 @@ jobs:
           done
           bash scripts/backup/backup.sh out $([ "$WITH_FILES" = true ] && echo --files)
           echo "NAME=$(basename out/*.enc .tar.gz.enc)" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.NAME }}
           path: out/*.enc

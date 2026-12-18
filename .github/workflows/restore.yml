@@ -48,16 +48,16 @@ jobs:
           [ "$ref" != "$prod" ] && [[ "$TARGET_DB_URL" != *"$prod"* ]] || { echo "::error::Tujuan pemulihan adalah project production. Buat project baru dulu."; exit 1; }
           [[ "$TARGET_DB_URL" == *"$ref"* ]] || { echo "::error::RESTORE_DB_URL dan RESTORE_SUPABASE_URL bukan project yang sama"; exit 1; }
           [ "$CONFIRM" = "$ref" ] || { echo "::error::Konfirmasi tidak cocok dengan project tujuan"; exit 1; }
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - uses: supabase/setup-cli@v1
+          package-manager-cache: false
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.7.0
       - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           run-id: ${{ inputs.backup_run }}
           github-token: ${{ github.token }}
@@ -65,7 +65,7 @@ jobs:
           path: in/db
           merge-multiple: true
       - if: inputs.files_run != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           run-id: ${{ inputs.files_run }}
           github-token: ${{ github.token }}
