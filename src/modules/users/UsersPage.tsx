@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, Home, KeyRound, ShieldCheck, UserCog, UserPlus } from 'lucide-react';
+import { AtSign, CheckCircle2, Copy, Home, KeyRound, Mail, RotateCcw, ShieldCheck, UserCog, UserPlus } from 'lucide-react';
 import { Modal, usePageEnter, useToast } from '@/motion';
 import { PageHeader, Magnetic } from '@/components/ui/PageHeader';
-import { Avatar, Badge, Button, Card, Field, Input, Select, cx } from '@/components/ui/primitives';
+import { Avatar, Badge, Button, Card, Choice, Field, Input, Select, cx } from '@/components/ui/primitives';
 import { ConfirmDialog, DialogShell } from '@/components/ui/DialogShell';
 import { Tabs } from '@/components/ui/Tabs';
 import { SearchInput } from '@/components/ui/list';
@@ -11,6 +11,7 @@ import { actions } from '@/stores/db.store';
 import { ROLE_DESC, ROLE_LABEL } from '@/app/permissions';
 import { dateTime } from '@/lib/format';
 import type { Household, Resident, Role } from '@/types/models';
+import { accountName, isUsernameAccount } from '@/lib/accounts';
 
 const ROLES: Role[] = ['ketua_rt', 'sekretaris', 'bendahara', 'pengurus', 'warga'];
 
@@ -24,9 +25,12 @@ export function UsersPage() {
   const [pending, setPending] = useState<{ user: string; role: Role } | null>(null);
   const [toggle, setToggle] = useState<{ user: string; active: boolean } | null>(null);
   const [invite, setInvite] = useState(false);
+  const [reset, setReset] = useState<{ user: string; name: string; username: string } | null>(null);
+  const [resetDone, setResetDone] = useState<{ name: string; username: string; password: string } | null>(null);
+  const resetId = useId();
   const rows = db.memberships.map((m) => ({ m, p: L.profile(m.user_id)!, r: L.resident(m.resident_id) })).sort((a, b) => ROLES.indexOf(a.m.role) - ROLES.indexOf(b.m.role));
   // Perubahan role/aktif dicatat trigger sebagai insert/update pada user_memberships; undangan oleh Edge Function sebagai invite_user.
-  const roleAudit = db.audit.filter((a) => a.table_name === 'user_memberships' || a.action === 'invite_user').slice(0, 8);
+  const roleAudit = db.audit.filter((a) => a.table_name === 'user_memberships' || a.action === 'invite_user' || a.action === 'reset_password').slice(0, 8);
 
   return (
     <div ref={ref}>
@@ -40,11 +44,14 @@ export function UsersPage() {
                 <Avatar name={p.full_name} photo={p.avatar_url} size={42} />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 truncate text-[14.5px] font-bold">{p.full_name}{m.user_id === me.userId ? <Badge tone="blue">Anda</Badge> : null}{!m.is_active ? <Badge tone="gray">Nonaktif</Badge> : null}</p>
-                  <p className="truncate text-[12.5px] text-muted">{p.email} · Rumah {L.household(r?.household_id)?.house_number ?? '—'}</p>
+                  <p className="truncate text-[12.5px] text-muted">{isUsernameAccount(p.email) ? <><AtSign className="mr-0.5 inline size-3.5 align-[-2px]" />{accountName(p.email)}</> : p.email} · Rumah {L.household(r?.household_id)?.house_number ?? '—'}</p>
                 </div>
                 <Select aria-label={`Role ${p.full_name}`} value={m.role} disabled={!m.is_active} onChange={(e) => setPending({ user: m.user_id, role: e.target.value as Role })} className="h-10 w-[150px] text-[13.5px]">
                   {ROLES.map((x) => <option key={x} value={x}>{ROLE_LABEL[x]}</option>)}
                 </Select>
+                {m.user_id !== me.userId && m.is_active && isUsernameAccount(p.email) ? (
+                  <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => setReset({ user: m.user_id, name: p.full_name, username: accountName(p.email) })}>Atur ulang sandi</Button>
+                ) : null}
                 {m.user_id !== me.userId ? <Button size="sm" variant={m.is_active ? 'ghost' : 'soft'} onClick={() => setToggle({ user: m.user_id, active: !m.is_active })}>{m.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button> : null}
               </li>
             ))}
@@ -72,6 +79,23 @@ export function UsersPage() {
       <ConfirmDialog open={!!toggle} onClose={() => setToggle(null)} tone={toggle?.active ? 'green' : 'red'} title={toggle?.active ? 'Aktifkan kembali akun?' : 'Nonaktifkan akun?'} confirmLabel={toggle?.active ? 'Aktifkan' : 'Nonaktifkan'}
         message={toggle?.active ? 'Pengguna dapat masuk kembali dengan role sebelumnya.' : 'Pengguna tidak dapat masuk lagi. Data dan histori transaksinya tidak dihapus.'}
         onConfirm={async () => { const r = await actions.setUserActive(toggle!.user, toggle!.active); toast(r.ok ? 'Status akun diperbarui' : r.error, r.ok ? 'success' : 'error'); setToggle(null); }} />
+      <ConfirmDialog open={!!reset} onClose={() => setReset(null)} icon={RotateCcw} title="Buat kata sandi awal baru?" confirmLabel="Buat kata sandi baru"
+        message={reset ? <>Kata sandi lama <b>{reset.name}</b> (username <b>{reset.username}</b>) tidak berlaku lagi. Warga masuk dengan kata sandi awal yang baru lalu wajib menggantinya. Dicatat di audit log.</> : null}
+        onConfirm={async () => {
+          const target = reset!;
+          const r = await actions.resetAccountPassword(target.user);
+          setReset(null);
+          if (!r.ok) return toast(r.error, 'error');
+          setResetDone({ name: target.name, username: target.username, password: r.data.tempPassword });
+        }} />
+      <Modal open={!!resetDone} onClose={() => setResetDone(null)} labelledBy={resetId} wide>
+        {resetDone ? (
+          <DialogShell id={resetId} title="Kata sandi awal baru" sub={`Untuk ${resetDone.name}.`} icon={KeyRound} tone="green" onClose={() => setResetDone(null)}
+            footer={<Button type="button" onClick={() => setResetDone(null)}>Selesai</Button>}>
+            <CredentialPanel username={resetDone.username} password={resetDone.password} />
+          </DialogShell>
+        ) : null}
+      </Modal>
       <InviteForm open={invite} onClose={() => setInvite(false)} />
     </div>
   );
@@ -194,38 +218,106 @@ function FamilyPicker({ value, onChange }: { value: string; onChange: (residentI
   );
 }
 
+/** Saran username dari nama: huruf kecil, kata dipisah titik, maks 30 karakter. */
+function suggestUsername(name: string) {
+  const base = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
+  return base.slice(0, 30).replace(/[._-]+$/, '');
+}
+
+/** Username + kata sandi awal yang tampil sekali, dengan tombol salin. */
+export function CredentialPanel({ username, password }: { username: string; password: string }) {
+  const toast = useToast();
+  const copy = () => {
+    void navigator.clipboard?.writeText(`Username: ${username}\nKata sandi awal: ${password}`);
+    toast('Username dan kata sandi awal disalin');
+  };
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl border border-success/40 bg-success-soft p-4 text-success-ink">
+        <p className="flex items-center gap-2 text-[14px] font-bold"><CheckCircle2 className="size-[18px]" />Berikan data masuk ini langsung ke warga</p>
+        <dl className="mt-3 grid gap-2 text-[14px] sm:grid-cols-2">
+          <div className="rounded-xl bg-card px-3.5 py-2.5 text-ink"><dt className="text-[12px] font-medium text-muted">Username</dt><dd className="font-mono text-[15px] font-semibold break-all">{username}</dd></div>
+          <div className="rounded-xl bg-card px-3.5 py-2.5 text-ink"><dt className="text-[12px] font-medium text-muted">Kata sandi awal</dt><dd className="font-mono text-[15px] font-semibold break-all">{password}</dd></div>
+        </dl>
+      </div>
+      <Button type="button" variant="secondary" icon={Copy} onClick={copy} className="w-full sm:w-auto">Salin username & kata sandi</Button>
+      <ul className="list-disc space-y-1 pl-5 text-[12.5px] text-muted">
+        <li>Kata sandi awal hanya tampil sekali ini. Bila lupa dicatat, buat yang baru lewat <b className="text-ink">Atur ulang sandi</b>.</li>
+        <li>Warga masuk dengan username di halaman masuk, lalu wajib membuat kata sandi sendiri.</li>
+        <li>Jangan kirim lewat grup. Berikan langsung atau lewat pesan pribadi.</li>
+      </ul>
+    </div>
+  );
+}
+
 function InviteForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();
   const L = useLookups();
   const id = useId();
-  const [f, setF] = useState({ resident: '', role: 'warga' as Role, email: '' });
+  const empty = { resident: '', role: 'warga' as Role, method: 'email' as 'email' | 'username', email: '', username: '' };
+  const [f, setF] = useState(empty);
   const [err, setErr] = useState('');
-  useEffect(() => { if (open) (setF({ resident: '', role: 'warga', email: '' }), setErr('')); }, [open]);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ username: string; password: string; name: string } | null>(null);
+  useEffect(() => { if (open) (setF(empty), setErr(''), setDone(null)); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const picked = f.resident ? L.resident(f.resident) : undefined;
+  const forWho = picked ? `Untuk ${picked.full_name} · Rumah ${L.household(picked.household_id)?.house_number ?? '—'}` : 'Pilih warga dulu di daftar atas.';
+  const pick = (resident: string) => {
+    const r = L.resident(resident);
+    // Username diisi otomatis dari nama selama belum diketik sendiri.
+    setF((x) => ({ ...x, resident, username: x.username && x.username !== suggestUsername(L.resident(x.resident)?.full_name ?? '') ? x.username : suggestUsername(r?.full_name ?? '') }));
+    setErr('');
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const r = await actions.createAccount(f.resident, f.role, f.email);
+    setBusy(true);
+    const r = await actions.createAccount(f.resident, f.role, f.method === 'email' ? { email: f.email } : { username: f.username });
+    setBusy(false);
     if (!r.ok) return setErr(r.error);
+    if (r.data.tempPassword) return setDone({ username: r.data.username ?? f.username, password: r.data.tempPassword, name: picked?.full_name ?? '' });
     toast(r.data.emailSent ? 'Akun dibuat. Email "Atur kata sandi" dikirim ke warga.' : `Akun dibuat, tetapi email belum terkirim: ${r.data.emailError}`, r.data.emailSent ? 'success' : 'error');
     onClose();
   };
   return (
     <Modal open={open} onClose={onClose} labelledBy={id} wide>
+      {done ? (
+        <DialogShell id={id} title="Akun dibuat" sub={`Akun ${done.name} memakai username dan kata sandi awal.`} icon={UserPlus} tone="green" onClose={onClose}
+          footer={<Button type="button" onClick={onClose}>Selesai</Button>}>
+          <CredentialPanel username={done.username} password={done.password} />
+        </DialogShell>
+      ) : (
       <form onSubmit={submit} noValidate>
         <DialogShell id={id} title="Buat akun warga" sub="Akun ditautkan ke data warga agar dapat melihat tagihan & surat keluarganya." icon={UserPlus} onClose={onClose}
-          footer={<><Button type="button" variant="secondary" onClick={onClose}>Batal</Button><Button type="submit">Buat akun</Button></>}>
+          footer={<><Button type="button" variant="secondary" onClick={onClose}>Batal</Button><Button type="submit" loading={busy}>Buat akun</Button></>}>
           <div className="space-y-4">
-            <FamilyPicker value={f.resident} onChange={(resident) => setF({ ...f, resident })} />
+            <FamilyPicker value={f.resident} onChange={pick} />
+            <Field label="Cara masuk">
+              <Choice name="Cara masuk" value={f.method} onChange={(method) => (setF({ ...f, method }), setErr(''))} options={[
+                { value: 'email', label: 'Email', icon: Mail },
+                { value: 'username', label: 'Username', icon: AtSign },
+              ]} />
+            </Field>
             <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
-              <Field label="Email" required hint={picked ? `Untuk ${picked.full_name} · Rumah ${L.household(picked.household_id)?.house_number ?? '—'}` : 'Pilih warga dulu di daftar atas.'}>
-                <Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nama@email.com" />
-              </Field>
+              {f.method === 'email' ? (
+                <Field label="Email" required hint={`${forWho}. Warga menerima email "Atur kata sandi".`}>
+                  <Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nama@email.com" />
+                </Field>
+              ) : (
+                <Field label="Username" required hint={`${forWho}. Huruf kecil, angka, titik, garis bawah, atau tanda hubung (3–30).`}>
+                  <Input value={f.username} autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={30}
+                    onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase().replace(/\s+/g, '.') })} placeholder="budi.santoso" />
+                </Field>
+              )}
               <Field label="Role"><Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>{ROLES.filter((r) => r !== 'ketua_rt').map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select></Field>
             </div>
+            {f.method === 'username' ? (
+              <p className="rounded-xl bg-panel px-3.5 py-2.5 text-[12.5px] text-muted">Untuk warga tanpa email. Kata sandi awal dibuat otomatis dan tampil sekali setelah akun dibuat; warga wajib menggantinya saat pertama masuk. Bila lupa kata sandi, Ketua RT membuatkan yang baru.</p>
+            ) : null}
             {err ? <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-[13.5px] font-medium text-danger-ink">{err}</p> : null}
           </div>
         </DialogShell>
       </form>
+      )}
     </Modal>
   );
 }

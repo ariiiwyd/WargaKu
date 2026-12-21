@@ -18,8 +18,9 @@ create extension if not exists pgtap with schema extensions;
 grant usage on schema extensions to anon, authenticated, service_role;
 
 grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+-- Seperti project Supabase baru: tabel & sequence di public TIDAK otomatis diberi hak ke
+-- anon/authenticated/service_role. Hak tabel diberikan migration (0006, 0020) agar uji ini
+-- menangkap tabel yang lupa diberi hak, seperti di server asli.
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 
 -- ---------- auth ------------------------------------------------------

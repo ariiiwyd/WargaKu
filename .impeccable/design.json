@@ -317,7 +317,7 @@
       "Don't memakai emoji atau karakter unicode sebagai ikon.",
       "Don't menumpuk kartu di dalam kartu.",
       "Don't menambah kurva animasi baru di luar EASE atau menganimasikan selain transform/opacity.",
-      "Don't memakai backdrop-blur pada top bar atau tab bar ponsel yang melayang di atas konten bergerak; pakai latar pekat (tanpa transparansi).",
+      "Don't memakai backdrop-blur pada top bar, tab bar ponsel, atau latar Modal; pakai latar pekat (tanpa transparansi) atau scrim biasa.",
       "Don't mengganti font, palet, atau logo tanpa persetujuan pemilik produk."
     ]
   }

@@ -33,9 +33,10 @@ reset role;
 
 -- ---------- Pengguna anonim (belum masuk) -------------------------------
 set local role anon;
-select is((select count(*)::int from public.residents), 0, 'Anonim tidak melihat warga');
-select is((select count(*)::int from public.neighborhoods), 0, 'Anonim tidak melihat data RT');
-select is((select count(*)::int from public.cash_transactions), 0, 'Anonim tidak melihat buku kas');
+-- anon tidak diberi hak tabel apa pun (migration 0006), jadi ditolak sebelum RLS.
+select throws_ok($$ select count(*) from public.residents $$, '42501', null, 'Anonim tidak melihat warga');
+select throws_ok($$ select count(*) from public.neighborhoods $$, '42501', null, 'Anonim tidak melihat data RT');
+select throws_ok($$ select count(*) from public.cash_transactions $$, '42501', null, 'Anonim tidak melihat buku kas');
 select is((select count(*)::int from storage.objects), 0, 'Anonim tidak melihat berkas');
 reset role;
 

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { accountName, isUsernameAccount } from '@/lib/accounts';
+import { useNavigate } from 'react-router';
 import { Building2, Camera, FileDown, FileText, History, KeyRound, LogOut, MonitorSmartphone, Monitor, Moon, Palette, RefreshCw, Smartphone, Sun, Trash2, Upload, UserRound } from 'lucide-react';
 import { usePageEnter, useToast } from '@/motion';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -67,7 +69,11 @@ function Profile() {
           <Field label="Nama lengkap" required><Input value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Nomor HP"><Input type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-            <Field label="Email" hint="Email akun masuk; hubungi Ketua RT untuk mengubahnya"><Input type="email" value={authEmail ?? p.email} disabled /></Field>
+            {isUsernameAccount(authEmail ?? p.email) ? (
+              <Field label="Username" hint="Username akun masuk; hubungi Ketua RT untuk mengubahnya"><Input value={accountName(authEmail ?? p.email)} disabled /></Field>
+            ) : (
+              <Field label="Email" hint="Email akun masuk; hubungi Ketua RT untuk mengubahnya"><Input type="email" value={authEmail ?? p.email} disabled /></Field>
+            )}
           </div>
           <p className="text-[12.5px] text-muted">Kata sandi dikelola oleh Supabase Auth dan tidak disimpan di tabel profil.</p>
           <div className="flex justify-end"><Button type="submit">Simpan profil</Button></div>
@@ -266,6 +272,7 @@ function System() {
   const email = useAuth((s) => s.email);
   const sendReset = useAuth((s) => s.sendReset);
   const signOutOthers = useAuth((s) => s.signOutOthers);
+  const nav = useNavigate();
   const load = useDb((s) => s.load);
   const [busy, setBusy] = useState<'' | 'reset' | 'reload'>('');
   const [askOthers, setAskOthers] = useState(false);
@@ -282,10 +289,12 @@ function System() {
       <Card data-card>
         <CardHeader title="Akun & keamanan" icon={KeyRound} />
         <div className="space-y-3 px-5 pb-5 text-[13.5px] text-ink-2">
-          <p>Masuk sebagai <b className="text-ink">{email}</b>. Kata sandi dikelola Supabase Auth dan tidak pernah disimpan di tabel profil.</p>
+          <p>Masuk sebagai <b className="text-ink">{accountName(email)}</b>. Kata sandi dikelola Supabase Auth dan tidak pernah disimpan di tabel profil.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={KeyRound} loading={busy === 'reset'} onClick={async () => {
               if (!email) return;
+              // Akun username tidak punya email: langsung ke halaman buat kata sandi baru.
+              if (isUsernameAccount(email)) return nav('/atur-sandi');
               setBusy('reset');
               const err = await sendReset(email);
               setBusy('');

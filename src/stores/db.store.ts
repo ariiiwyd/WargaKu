@@ -6,6 +6,7 @@
  *   aturan sesungguhnya ditegakkan di database (supabase/migrations).
  */
 import { create } from 'zustand';
+import { isUsernameAccount, USERNAME_RE } from '@/lib/accounts';
 import type {
   Activity, Announcement, AttendanceStatus, ComplaintPriority, ComplaintStatus, Database, DuesType, GuestLog, House, Household,
   LetterField, PaymentMethod, Resident, Result, Role, SecurityIncident,
@@ -127,6 +128,17 @@ async function uploadAttachments(nid: string, requestId: string, files: Prepared
 /* =================================================================== */
 /*                               AKSI                                   */
 /* =================================================================== */
+/** Panggil Edge Function invite-user; pesan galat dari server diteruskan apa adanya. */
+async function invokeInviteUser(body: Record<string, unknown>, fallback: string) {
+  const { data, error } = await sb().functions.invoke('invite-user', { body });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    const res = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
+    throw new Error(res?.error ?? fallback);
+  }
+  return data as unknown;
+}
+
 export const actions = {
   /* ---------------- Warga & keluarga ---------------- */
   saveResident(input: Partial<Resident> & { household_id: string; full_name: string }) {
@@ -612,19 +624,30 @@ export const actions = {
       await rpc('set_member_active', { p_neighborhood_id: nid, p_user: userId, p_active: active });
     }, 'users.manage');
   },
-  /** Undangan akun lewat Edge Function invite-user (memakai service role di server). */
-  createAccount(residentId: string, role: Role, email: string) {
+  /**
+   * Undangan akun lewat Edge Function invite-user (memakai service role di server).
+   * login.email → email "Atur kata sandi"; login.username → kata sandi awal dikembalikan sekali.
+   */
+  createAccount(residentId: string, role: Role, login: { email: string } | { username: string }) {
     return run(async () => {
       required(residentId, 'Warga');
-      if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Format email tidak valid');
+      if ('email' in login && (!/^\S+@\S+\.\S+$/.test(login.email) || isUsernameAccount(login.email))) throw new Error('Format email tidak valid');
+      if ('username' in login && !USERNAME_RE.test(login.username.trim().toLowerCase()))
+        throw new Error('Username 3–30 karakter: huruf kecil, angka, titik, garis bawah, atau tanda hubung, diawali dan diakhiri huruf/angka');
       if (role === 'ketua_rt') throw new Error('Ketua RT baru ditetapkan lewat perubahan role, bukan akun baru');
-      const { data, error } = await sb().functions.invoke('invite-user', { body: { residentId, role, email: email.trim() } });
-      if (error) {
-        const ctx = (error as { context?: Response }).context;
-        const body = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
-        throw new Error(body?.error ?? 'Gagal membuat akun. Pastikan Edge Function invite-user sudah di-deploy.');
-      }
-      return data as { userId: string; emailSent: boolean; emailError: string | null };
+      const body = 'email' in login ? { residentId, role, email: login.email.trim() } : { residentId, role, username: login.username.trim().toLowerCase() };
+      return (await invokeInviteUser(body, 'Gagal membuat akun. Pastikan Edge Function invite-user sudah di-deploy.')) as {
+        userId: string; emailSent: boolean; emailError: string | null; username?: string; tempPassword?: string;
+      };
+    }, 'users.manage');
+  },
+  /** Kata sandi awal baru untuk akun username (akun email memakai "Lupa kata sandi"). */
+  resetAccountPassword(userId: string) {
+    return run(async () => {
+      required(userId, 'Akun');
+      return (await invokeInviteUser({ action: 'reset_password', userId }, 'Gagal mengatur ulang kata sandi. Pastikan Edge Function invite-user versi terbaru sudah di-deploy.')) as {
+        userId: string; tempPassword: string;
+      };
     }, 'users.manage');
   },
 
