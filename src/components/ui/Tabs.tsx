@@ -21,6 +21,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, className, label
         return (
           <button
             key={t.value}
+            type="button"
             role="tab"
             aria-selected={on}
             data-active={on}
