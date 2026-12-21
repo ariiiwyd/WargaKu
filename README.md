@@ -56,6 +56,8 @@ supabase secrets set SITE_URL=https://wargaku.vercel.app
 
 Fungsi membuat akun lalu mengirim email **"Atur kata sandi"** (tautan recovery). Warga membuka tautan → membuat kata sandi di halaman `/atur-sandi`. Tautan bertipe *invite* tidak dipakai karena ditolak server (`otp_expired`) pada project ini.
 
+**Akun username (warga tanpa email).** Di form yang sama Ketua RT memilih *Cara masuk → Username*. Fungsi membuat akun dengan alamat internal `<username>@akun.wargaku.invalid` dan kata sandi awal acak (12 karakter, mis. `k7mq-3xpa-9rtd`) yang tampil **sekali** untuk diberikan langsung ke warga. Saat pertama masuk (cukup ketik username di kolom *Email atau username*) warga wajib membuat kata sandi sendiri. Warga username tidak bisa memakai *Lupa kata sandi*; Ketua RT menekan **Atur ulang sandi** di daftar akun untuk membuat kata sandi awal baru (aksi `reset_password` pada fungsi yang sama, tercatat di audit log). Setelah mengubah fungsi ini, deploy ulang: `supabase functions deploy invite-user`.
+
 > **Email:** project ini memakai SMTP Brevo (diatur di dashboard Supabase → Authentication → SMTP Settings, bukan di `config.toml`, agar password tidak tersimpan di repo) dan template Indonesia `supabase/templates/recovery.html`. Pengirim bawaan Supabase hanya mengizinkan beberapa email per jam dan tidak mengizinkan template kustom.
 
 ### Notifikasi push ke HP

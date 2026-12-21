@@ -322,6 +322,9 @@ Di form **Ajukan surat**: teks lampiran yang diminta (dari jenis surat), daftar 
 ### Kop surat
 Kartu di Pengaturan → Identitas RT. Belum ada gambar: kotak unggah bergaris putus-putus (sama dengan unggah bukti transfer) dengan ubin ikon `Upload` biru embun. Sudah ada gambar: pratinjau di atas kotak putih (`bg-white`, membulat 12px, garis `line`) agar tetap terbaca di tema gelap, lalu tombol **Ganti gambar** (utama), **Unduh contoh surat** (sekunder), dan **Hapus kop** (ghost, lewat `ConfirmDialog` merah). Di PDF, gambar kop dipasang selebar halaman (margin 15 mm) dengan tinggi maks 45 mm; tanpa gambar, kop digambar otomatis dari Identitas RT. Komponen: `LetterheadCard` di `modules/settings/SettingsPage.tsx`, `services/letters.service.ts`.
 
+### Buat akun warga
+`Modal` lebar + `DialogShell` ikon `UserPlus` di halaman Pengguna. Atas: pemilih keluarga (`Tabs` Belum ada akun / Sudah ada akun / Semua, `SearchInput`, daftar bergulir maks 320px berisi ubin `Home`, "Rumah X", `Badge` hijau/oranye status akun, dan cip warga `role="radio"`). Lalu `Choice` **Cara masuk**: **Email** (ikon `Mail`) atau **Username** (ikon `AtSign`, terisi otomatis dari nama, kotak penjelas abu `panel`). Akun username menampilkan hasil sekali di panel `success-soft`: dua kotak kartu berisi username & kata sandi awal (monospace), tombol sekunder **Salin username & kata sandi** (ikon `Copy`), dan tiga catatan kecil. Di daftar akun, username tampil dengan ikon `AtSign`, dan akun username punya tombol ghost **Atur ulang sandi** (ikon `RotateCcw`, lewat `ConfirmDialog`). Komponen: `modules/users/UsersPage.tsx`, `lib/accounts.ts`.
+
 ### Sesi
 Peringatan keluar otomatis memakai `Modal` + `DialogShell` ikon `Clock` dengan hitung mundur angka tabular dan tombol utama **Tetap masuk**. Komponen: `components/session/IdleGuard`.
 

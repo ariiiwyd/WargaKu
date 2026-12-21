@@ -10,6 +10,8 @@ import { AuthShell, Notice, PasswordInput } from './LoginPage';
 export function SetPasswordPage() {
   const status = useAuth((s) => s.status);
   const setPassword = useAuth((s) => s.setPassword);
+  const mustChange = useAuth((s) => s.mustChangePassword);
+  const signOut = useAuth((s) => s.signOut);
   const nav = useNavigate();
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -33,8 +35,12 @@ export function SetPasswordPage() {
       <span data-fade className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary">
         <KeyRound className="size-7" />
       </span>
-      <SplitTitle text="Buat kata sandi" className="mt-5 text-[30px] font-extrabold text-ink" />
-      <p data-fade className="mt-2 text-[15px] text-muted">Kata sandi ini dipakai untuk masuk ke WargaKu berikutnya.</p>
+      <SplitTitle key={mustChange ? 'ganti' : 'buat'} text={mustChange ? 'Ganti kata sandi awal' : 'Buat kata sandi'} className="mt-5 text-[30px] font-extrabold text-ink" />
+      <p data-fade className="mt-2 text-[15px] text-muted">
+        {mustChange
+          ? 'Kata sandi dari Ketua RT hanya untuk masuk pertama kali. Buat kata sandi milik Anda sendiri yang tidak diketahui orang lain.'
+          : 'Kata sandi ini dipakai untuk masuk ke WargaKu berikutnya.'}
+      </p>
 
       {status === 'loading' ? (
         <div className="mt-8 flex items-center gap-3 text-[14px] text-muted"><Spinner /> Memeriksa tautan…</div>
@@ -53,6 +59,11 @@ export function SetPasswordPage() {
           </Field>
           {error ? <Notice tone="danger">{error}</Notice> : null}
           <Button type="submit" size="lg" className="mt-1 w-full" loading={busy}>Simpan & masuk</Button>
+          {mustChange ? (
+            <button type="button" onClick={async () => { await signOut(); nav('/masuk', { replace: true }); }} className="mx-auto text-[13.5px] font-semibold text-primary hover:underline">
+              Keluar
+            </button>
+          ) : null}
         </form>
       )}
     </AuthShell>

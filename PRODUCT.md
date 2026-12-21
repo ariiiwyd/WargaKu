@@ -10,7 +10,7 @@ web
 
 Pinned by PRD (`WargaKu_PRD_Technical_Specification.md` §1.1, §9): React + Vite + TypeScript, Tailwind CSS, Supabase (Postgres, Auth, Storage, RLS), PWA via vite-plugin-pwa, Vercel hosting. Motion via GSAP (user-requested skill `react-gsap-motion`).
 
-Production build (user decision, 26 Nov 2026): no demo mode. Login via Supabase Auth (email + password, invite-only accounts, reset via email); all modules read/write Supabase with RLS and SECURITY DEFINER RPCs; account invites go through the `invite-user` Edge Function. Without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` the app shows a "not connected" notice on the login page.
+Production build (user decision, 26 Nov 2026): no demo mode. Login via Supabase Auth (email + password, invite-only accounts, reset via email); all modules read/write Supabase with RLS and SECURITY DEFINER RPCs; account invites go through the `invite-user` Edge Function. Update (21 Dec 2026, user decision): residents without email can get a **username** account instead. Ketua RT picks Email or Username when creating the account; for Username the server generates an initial password that is shown once to Ketua RT, who hands it over in person, and the resident must set their own password at first login. The login field accepts email or username. Username accounts have no email reset: Ketua RT issues a new initial password from Pengguna (Atur ulang sandi), recorded in the audit log. Internally a username account is stored in Supabase Auth as `<username>@akun.wargaku.invalid` (a reserved domain that never receives mail). Without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` the app shows a "not connected" notice on the login page.
 
 ## Users
 

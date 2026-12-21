@@ -8,6 +8,7 @@ import { Button, Field, Input } from '@/components/ui/primitives';
 import { ThemeMenu } from '@/components/layouts/AppLayout';
 import { useAuth } from '@/stores/auth.store';
 import { InstallCard } from '@/components/install/InstallApp';
+import { isUsernameInput } from '@/lib/accounts';
 
 const VALUES = [
   { icon: HandHeart, label: 'Rukun & Peduli' },
@@ -109,8 +110,10 @@ export function LoginPage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return setError('Masukkan email Anda.');
+    if (!email.trim()) return setError(mode === 'login' ? 'Masukkan email atau username Anda.' : 'Masukkan email Anda.');
     if (mode === 'login' && !password) return setError('Masukkan kata sandi.');
+    // Akun username tidak punya email: kata sandi baru dibuat oleh Ketua RT.
+    if (mode === 'forgot' && isUsernameInput(email.trim())) return setError('Akun dengan username tidak bisa mengatur ulang lewat email. Minta Ketua RT membuatkan kata sandi baru.');
     clearNotice();
     setBusy(true);
     const err = mode === 'login' ? await signIn(email, password) : await sendReset(email);
@@ -138,7 +141,7 @@ export function LoginPage() {
         <>
           <SplitTitle text={mode === 'login' ? 'Masuk ke WargaKu' : 'Lupa kata sandi'} className="text-[30px] font-extrabold text-ink" />
           <p data-fade className="mt-2 text-[15px] text-muted">
-            {mode === 'login' ? 'Gunakan email dan kata sandi akun yang diberikan pengurus RT.' : 'Masukkan email akun Anda. Kami kirimkan tautan untuk membuat kata sandi baru.'}
+            {mode === 'login' ? 'Gunakan email atau username dan kata sandi akun yang diberikan pengurus RT.' : 'Masukkan email akun Anda. Kami kirimkan tautan untuk membuat kata sandi baru. Akun dengan username: minta Ketua RT membuatkan kata sandi baru.'}
           </p>
 
           {notice && mode === 'login' ? (
@@ -157,9 +160,9 @@ export function LoginPage() {
           ) : null}
 
           <form onSubmit={submit} className="mt-7 flex flex-col gap-4" data-fade noValidate>
-            <Field label="Email" htmlFor="email">
-              <Input id="email" type="email" inputMode="email" autoComplete="username" autoFocus value={email} disabled={unconfigured}
-                onChange={(e) => (setEmail(e.target.value), setError(''))} placeholder="nama@email.com" aria-invalid={!!error} />
+            <Field label={mode === 'login' ? 'Email atau username' : 'Email'} htmlFor="email">
+              <Input id="email" type={mode === 'login' ? 'text' : 'email'} inputMode="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus value={email} disabled={unconfigured}
+                onChange={(e) => (setEmail(e.target.value), setError(''))} placeholder={mode === 'login' ? 'nama@email.com atau username' : 'nama@email.com'} aria-invalid={!!error} />
             </Field>
             {mode === 'login' ? (
               <Field label="Kata sandi" htmlFor="pw">

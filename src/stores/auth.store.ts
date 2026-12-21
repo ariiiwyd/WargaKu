@@ -2,6 +2,11 @@ import { create } from 'zustand';
 import { friendlyError, isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { clearIdle, idleExpired, markActive } from '@/lib/session';
 import { forgetPushDeviceQuietly } from '@/lib/push';
+import { loginEmail } from '@/lib/accounts';
+import type { User } from '@supabase/supabase-js';
+
+/** Akun username dengan kata sandi awal dari Ketua RT wajib menggantinya dulu. */
+const mustChange = (u: User | null | undefined) => !!u?.user_metadata?.must_change_password;
 
 export type AuthStatus = 'unconfigured' | 'loading' | 'signedOut' | 'signedIn';
 
@@ -9,8 +14,10 @@ interface AuthState {
   status: AuthStatus;
   userId: string | null;
   email: string | null;
-  /** true setelah membuka tautan reset/undangan — arahkan ke /atur-sandi */
+  /** true setelah membuka tautan reset/undangan, atau saat kata sandi awal wajib diganti — arahkan ke /atur-sandi */
   recovery: boolean;
+  /** true bila masuk dengan kata sandi awal dari Ketua RT (akun username) */
+  mustChangePassword: boolean;
   /** Pesan untuk halaman masuk, mis. alasan keluar otomatis */
   notice: string | null;
   init: () => void;
@@ -33,6 +40,7 @@ export const useAuth = create<AuthState>()((set) => ({
   userId: null,
   email: null,
   recovery: typeof window !== 'undefined' && /type=(recovery|invite)/.test(window.location.hash),
+  mustChangePassword: false,
   notice: null,
 
   init: () => {
@@ -47,7 +55,7 @@ export const useAuth = create<AuthState>()((set) => ({
         set({ status: 'signedOut', userId: null, email: null, notice: 'Anda keluar otomatis karena lama tidak menggunakan aplikasi. Silakan masuk kembali.' });
         return;
       }
-      set({ status: u ? 'signedIn' : 'signedOut', userId: u?.id ?? null, email: u?.email ?? null });
+      set((s) => ({ status: u ? 'signedIn' : 'signedOut', userId: u?.id ?? null, email: u?.email ?? null, mustChangePassword: mustChange(u), recovery: s.recovery || mustChange(u) }));
     });
     supabase.auth.onAuthStateChange((event, session) => {
       const u = session?.user;
@@ -55,14 +63,16 @@ export const useAuth = create<AuthState>()((set) => ({
         status: u ? 'signedIn' : 'signedOut',
         userId: u?.id ?? null,
         email: u?.email ?? null,
-        recovery: event === 'PASSWORD_RECOVERY' ? true : s.recovery,
+        mustChangePassword: mustChange(u),
+        recovery: event === 'PASSWORD_RECOVERY' || mustChange(u) ? true : s.recovery,
       }));
     });
   },
 
   signIn: async (email, password) => {
     if (!supabase) return 'Aplikasi belum terhubung ke Supabase.';
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    // Isian tanpa "@" adalah username → alamat internal akun username.
+    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(email), password });
     if (!error) (markActive(), set({ notice: null }));
     return error ? friendlyError(error) : null;
   },
@@ -74,7 +84,7 @@ export const useAuth = create<AuthState>()((set) => ({
     // scope local: hanya perangkat ini; tetap berhasil walau sesi sudah dicabut di server.
     await supabase?.auth.signOut({ scope: 'local' });
     clearIdle();
-    set({ status: 'signedOut', userId: null, email: null, notice: reason ?? null });
+    set({ status: 'signedOut', userId: null, email: null, recovery: false, mustChangePassword: false, notice: reason ?? null });
   },
 
   signOutOthers: async () => {
@@ -93,8 +103,9 @@ export const useAuth = create<AuthState>()((set) => ({
 
   setPassword: async (password) => {
     if (!supabase) return 'Aplikasi belum terhubung ke Supabase.';
-    const { error } = await supabase.auth.updateUser({ password });
-    if (!error) set({ recovery: false });
+    // Sekaligus mencabut tanda "wajib ganti kata sandi awal".
+    const { error } = await supabase.auth.updateUser({ password, data: { must_change_password: false } });
+    if (!error) set({ recovery: false, mustChangePassword: false });
     return error ? friendlyError(error) : null;
   },
 
