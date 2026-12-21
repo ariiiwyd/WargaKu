@@ -21,7 +21,7 @@ export function SplitTitle({ text, as: Tag = 'h1', className, id, tabIndex }: Pr
         <span key={wi} aria-hidden="true">
           <span className="-mb-[0.08em] inline-block overflow-hidden pb-[0.08em] align-top">
             {glyphs(word).map((ch, ci) => (
-              <span key={ci} data-ch className="inline-block will-change-transform">
+              <span key={ci} data-ch className="inline-block">
                 {ch}
               </span>
             ))}

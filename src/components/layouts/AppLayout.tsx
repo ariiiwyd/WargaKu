@@ -214,7 +214,7 @@ function TopBar() {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-line bg-bg">
       <div className="mx-auto flex h-[64px] max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:h-[76px] lg:px-8">
         <Link to="/" className="flex items-center gap-2.5 lg:hidden" aria-label="WargaKu beranda">
           <LogoMark className="size-9" />
@@ -399,7 +399,7 @@ function BottomNav({ pathname, onMore }: { pathname: string; onMore: () => void 
   return (
     <nav
       aria-label="Navigasi bawah"
-      className="fixed inset-x-2.5 bottom-[calc(10px+env(safe-area-inset-bottom))] z-40 rounded-[22px] border border-line bg-card/90 p-1.5 shadow-lg backdrop-blur-xl lg:hidden"
+      className="fixed inset-x-2.5 bottom-[calc(10px+env(safe-area-inset-bottom))] z-40 rounded-[22px] border border-line bg-card p-1.5 shadow-lg lg:hidden"
     >
       <div ref={box} className="relative isolate grid grid-cols-5">
         <span ref={pill} className="absolute top-0 left-0 -z-10 rounded-2xl bg-primary-soft opacity-0" />

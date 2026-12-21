@@ -157,7 +157,7 @@ WargaKu adalah balai warga yang dipindahkan ke layar: tempat resmi tapi ramah, t
 
 Suasana dibangun dari dua materi khas: **ubin ikon rumah** (logo atap + keluarga + daun hijau di ubin biru membulat) dan **ilustrasi deretan rumah komplek** berlapis putih di atas biru pada banner sapaan. Selain dua itu, antarmuka sengaja tenang: kartu putih bergaris tipis, badge status yang konsisten, angka besar yang jelas. Ekspresi merek ada di detail yang presisi, bukan dekorasi.
 
-Gerak mengikuti satu tata bahasa GSAP (`power3`, 0,3–1,3 dtk): judul meluncur per huruf, kartu muncul bertahap, angka berjalan, pill tab meluncur. Setiap gerak bermakna (pindah halaman, data berubah, fokus) dan semuanya hilang saat "kurangi animasi" aktif.
+Gerak mengikuti satu tata bahasa GSAP (`power3`, 0,3–1,3 dtk): judul meluncur per huruf, kartu muncul bertahap, angka berjalan, pill tab meluncur. Setiap gerak bermakna (pindah halaman, data berubah, fokus) dan semuanya hilang saat "kurangi animasi" aktif. Gerak masuk halaman dimulai setelah halaman selesai digambar, hanya untuk elemen di layar pertama, dengan total jeda bertahap maks 0,3 dtk.
 
 **Key Characteristics:**
 - Biru modern + putih, navy untuk permukaan berwibawa, hijau = beres, oranye = perlu perhatian, merah = ditolak/darurat.
@@ -222,7 +222,7 @@ Palet terkendali: netral sejuk ditambah satu biru yang memimpin, dengan warna st
 
 ## Layout
 
-- **Kerangka aplikasi:** sidebar navy tetap 264px (diperkecil 88px) mulai `lg` (1024px); top bar lengket 76px (64px ponsel) berlatar halaman 85% + blur. Konten maks 1440px dengan gutter 16 / 24 / 32px.
+- **Kerangka aplikasi:** sidebar navy tetap 264px (diperkecil 88px) mulai `lg` (1024px); top bar lengket 76px (64px ponsel) berlatar halaman pekat tanpa blur (blur kaca dihitung ulang tiap frame saat konten bergerak di bawahnya dan membuat pindah halaman serta gulir tersendat). Konten maks 1440px dengan gutter 16 / 24 / 32px.
 - **Ponsel (< 1024px):** sidebar hilang, tab bar melayang di bawah (5 kolom: 4 menu utama per peran + "Lainnya" yang membuka sheet grid menu). Konten diberi ruang bawah `108px + safe-area`.
 - **Ritme:** jarak antar blok 20px (`gap-5`), antar kartu statistik 12–16px, padding kartu 20px, kepala halaman ke konten 24px.
 - **Grid umum:** dashboard 2 kolom asimetris (1.35fr / 1fr) di `xl`; daftar kartu 1→2→3→4 kolom; halaman warga (beranda, tagihan) dibatasi 1100px; profil/pengaturan 980px; notifikasi 820px.
@@ -283,7 +283,7 @@ Sudut membulat yang ramah, konsisten bertingkat: kecil untuk kontrol, sedang unt
 ### Navigation
 - **Sidebar desktop:** navy, logo + wordmark (Warga putih, Ku biru muda) + slogan; item 44px, ikon 19px, label 14px semibold; aktif = pill biru meluncur (`useSlidingPill`); badge antrean oranye; kartu pengguna & tombol "Perkecil menu" di bawah.
 - **Top bar:** chip lokasi RT/RW, menu tema, lonceng dengan popover (bergoyang saat dibuka), menu akun.
-- **Tab bar ponsel:** kartu melayang membulat 22px, 5 item 54px dengan ikon 21px + label 11px, pill Biru Embun meluncur.
+- **Tab bar ponsel:** kartu melayang membulat 22px berlatar kartu pekat tanpa blur, 5 item 54px dengan ikon 21px + label 11px, pill Biru Embun meluncur.
 - **Tabs halaman:** rel abu bergaris, pill putih meluncur, penghitung bulat (biru saat aktif); bisa digulir horizontal di ponsel.
 
 ### Banner Sapaan (signature)
@@ -345,4 +345,5 @@ Sheet masuk dari kanan (0,55 dtk) dengan isi `data-sheet-item` bertahap; Modal `
 - **Don't** memakai emoji atau karakter unicode sebagai ikon; gunakan Lucide dengan stroke konsisten.
 - **Don't** menumpuk kartu di dalam kartu.
 - **Don't** menambah kurva animasi baru di luar `EASE` (`src/motion/gsap.ts`) atau menganimasikan selain transform/opacity (kecuali lebar pill).
+- **Don't** memakai `backdrop-blur` pada elemen lengket atau melayang di atas konten yang bergerak (top bar, tab bar ponsel): pakai latar pekat. Latar setengah transparan tanpa blur juga dihindari karena teks di belakangnya tembus.
 - **Don't** mengganti font, palet, atau logo tanpa persetujuan pemilik produk; perubahan sistem dicatat di file ini.
