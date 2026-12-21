@@ -100,7 +100,20 @@ Deno.serve(async (req) => {
 
   // 2. Data warga + pastikan pemanggil Ketua RT di RT yang sama
   const { data: resident, error: rErr } = await admin.from('residents').select('id, neighborhood_id, full_name, phone, user_id').eq('id', body.residentId).single();
-  if (rErr || !resident) return json({ error: 'Warga tidak ditemukan' }, 404);
+  if (rErr && rErr.code !== 'PGRST116') {
+    // Bukan "tidak ada baris": database menolak permintaan (kunci, izin, kolom). Tampilkan penyebabnya.
+    console.error('invite-user: gagal membaca residents', rErr);
+    return json({ error: `Gagal membaca data warga: ${rErr.message}` }, 500);
+  }
+  if (!resident) {
+    // Kunci service role selalu melihat semua baris. Bila tabel tampak kosong, kunci yang terpasang bukan service role.
+    const { count } = await admin.from('residents').select('id', { count: 'exact', head: true });
+    if (!count) {
+      console.error('invite-user: tabel residents tampak kosong untuk kunci server');
+      return json({ error: 'Fungsi tidak dapat membaca data warga: kunci server (SUPABASE_SERVICE_ROLE_KEY) tidak memberi akses penuh.' }, 500);
+    }
+    return json({ error: 'Warga tidak ditemukan' }, 404);
+  }
   if (resident.user_id) return json({ error: 'Warga ini sudah memiliki akun' }, 409);
 
   if (!(await isKetua(resident.neighborhood_id))) return json({ error: 'Hanya Ketua RT yang dapat membuat akun' }, 403);
