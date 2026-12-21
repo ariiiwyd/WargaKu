@@ -178,7 +178,8 @@ a { text-underline-offset: 3px; }
   box-shadow: var(--shadow-lg);
 }
 .dlg.dlg-wide { width: min(760px, 100vw - 24px); }
-.dlg::backdrop { background: var(--scrim); backdrop-filter: blur(3px); animation: motion-fade 0.3s var(--ease); }
+/* Tanpa backdrop-filter: blur seluruh layar dihitung ulang tiap frame selama dialog beranimasi (≈10 fps). */
+.dlg::backdrop { background: var(--scrim); animation: motion-fade 0.3s var(--ease); }
 @keyframes motion-fade { from { opacity: 0 } }
 
 /* Kartu terangkat saat hover — hanya perangkat dengan mouse */

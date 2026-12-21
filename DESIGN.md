@@ -326,7 +326,7 @@ Kartu di Pengaturan → Identitas RT. Belum ada gambar: kotak unggah bergaris pu
 Peringatan keluar otomatis memakai `Modal` + `DialogShell` ikon `Clock` dengan hitung mundur angka tabular dan tombol utama **Tetap masuk**. Komponen: `components/session/IdleGuard`.
 
 ### Sheet & Modal
-Sheet masuk dari kanan (0,55 dtk) dengan isi `data-sheet-item` bertahap; Modal `<dialog>` naik 14px (0,35 dtk) dengan field `data-field` bertahap. Kerangka: kepala (ubin ikon + judul + sub + tombol tutup), isi bergulir, kaki abu tipis berisi tombol.
+Sheet masuk dari kanan (0,55 dtk) dengan isi `data-sheet-item` bertahap; Modal `<dialog>` naik 14px (0,35 dtk) dengan field `data-field` bertahap. Latar di belakang Modal hanya scrim gelap tanpa blur. Kerangka: kepala (ubin ikon + judul + sub + tombol tutup), isi bergulir, kaki abu tipis berisi tombol.
 
 ## Do's and Don'ts
 
@@ -345,5 +345,5 @@ Sheet masuk dari kanan (0,55 dtk) dengan isi `data-sheet-item` bertahap; Modal `
 - **Don't** memakai emoji atau karakter unicode sebagai ikon; gunakan Lucide dengan stroke konsisten.
 - **Don't** menumpuk kartu di dalam kartu.
 - **Don't** menambah kurva animasi baru di luar `EASE` (`src/motion/gsap.ts`) atau menganimasikan selain transform/opacity (kecuali lebar pill).
-- **Don't** memakai `backdrop-blur` pada elemen lengket atau melayang di atas konten yang bergerak (top bar, tab bar ponsel): pakai latar pekat. Latar setengah transparan tanpa blur juga dihindari karena teks di belakangnya tembus.
+- **Don't** memakai `backdrop-blur` pada elemen lengket atau melayang di atas konten yang bergerak (top bar, tab bar ponsel) maupun pada latar Modal: pakai latar pekat atau scrim biasa. Latar setengah transparan tanpa blur juga dihindari karena teks di belakangnya tembus.
 - **Don't** mengganti font, palet, atau logo tanpa persetujuan pemilik produk; perubahan sistem dicatat di file ini.
