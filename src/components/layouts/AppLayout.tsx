@@ -256,7 +256,7 @@ function TopBar() {
                     </button>
                   ) : null}
                 </div>
-                <ul className="max-h-[360px] overflow-y-auto">
+                <ul className="max-h-[min(360px,calc(100dvh-264px))] overflow-y-auto">
                   {notes.length ? (
                     notes.map((n) => (
                       <li key={n.id}>
