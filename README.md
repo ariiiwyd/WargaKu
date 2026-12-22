@@ -78,6 +78,22 @@ Skrip membuat kunci VAPID, menyimpan secret (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_
 - Keluar manual melepas notifikasi di HP itu; keluar otomatis karena tidak aktif tidak.
 - Isi push sama dengan notifikasi di aplikasi (tanpa NIK/No. KK) dan terenkripsi sampai ke HP.
 
+### Anti-bot (Cloudflare Turnstile)
+
+Halaman masuk dan *Lupa kata sandi* adalah satu-satunya pintu yang terbuka tanpa login. Keduanya dijaga CAPTCHA bawaan Supabase Auth dengan Turnstile (gratis). Token diperiksa di server, jadi bot yang memanggil API langsung juga ditolak. Selama kunci belum diisi, aplikasi berjalan tanpa pemeriksaan.
+
+Aktifkan **sesuai urutan ini**. Bila langkah 4 dilakukan lebih dulu, tidak ada yang bisa masuk:
+
+1. Cloudflare → **Turnstile → Add widget**: mode *Managed*, hostname `<alamat aplikasi>` dan `localhost`. Catat *Site Key* dan *Secret Key*.
+2. Terapkan sisi server: `npx supabase functions deploy invite-user` (email undangan memakai klien admin agar tidak ikut terblokir) dan `npx supabase db push --remote`.
+3. Vercel → Environment Variables: `VITE_TURNSTILE_SITE_KEY` = *Site Key*, lalu deploy ulang. Pastikan kotak pemeriksaan tampil di halaman masuk.
+4. Supabase → **Authentication → Bot and Abuse Protection → Enable CAPTCHA protection**: pilih *Turnstile*, isi *Secret Key*, simpan. Secret Key hanya di sini, tidak di repo atau Vercel.
+5. Uji masuk dari HP. Warga yang sudah masuk tidak terpengaruh; HP yang masih memuat versi lama perlu menutup dan membuka aplikasi lagi.
+
+**Darurat** (Turnstile bermasalah, warga tidak bisa masuk): matikan *Enable CAPTCHA protection* di langkah 4; berlaku langsung tanpa deploy.
+
+Lapisan kedua ada di database (migration 0022): batas kiriman per akun untuk akun yang dibajak, yaitu 5 per jam/15 per hari untuk surat, pengaduan, dan laporan kejadian; 30/60 untuk pembayaran (pengurus 5x lipat); serta 100 berkas per jam.
+
 ## 4. Jalankan & deploy aplikasi
 
 ```bash
@@ -175,6 +191,7 @@ Berkas yang diunggah setelah cadangan `-lengkap` terakhir belum ikut pulih (data
 - Surat: Sekretaris memeriksa, Ketua RT menyetujui; nomor `001/RT.001/XI/2026` diterbitkan dari counter terkunci dan tidak dipakai ulang.
 - NIK & No. KK hanya dapat dibaca Ketua RT/Sekretaris; Bendahara/Pengurus memakai view tanpa kolom tersebut. Bukti transfer di bucket privat dengan signed URL 60 detik.
 - Role hanya diubah Ketua RT lewat RPC; akun nonaktif kehilangan akses tanpa menghapus histori.
+- Kiriman warga (surat, pengaduan, laporan kejadian, pembayaran, berkas) dibatasi per akun per jam dan per hari; pengirim dan waktunya ditetapkan server.
 - PWA hanya meng-cache aset statis; respons Supabase memakai `NetworkOnly`.
 
 Semua aturan di atas sudah diuji terhadap migration (79 skenario RLS/RPC) di Postgres lokal. Tetap uji sekali lagi di project Supabase Anda dengan akun dari tiap role sebelum dipakai warga (PRD §13).

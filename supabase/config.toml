@@ -28,6 +28,9 @@ enable_signup = false
 minimum_password_length = 8
 password_requirements = "letters_digits"
 
+# CAPTCHA (Turnstile) diatur di dashboard agar Secret Key tidak masuk repo. Setelah
+# `supabase config push`, periksa Authentication → Bot and Abuse Protection masih aktif.
+
 # Verifikasi 2 langkah tidak dipakai: masuk cukup dengan email + kata sandi.
 [auth.mfa.totp]
 enroll_enabled = false

@@ -149,8 +149,8 @@ Deno.serve(async (req) => {
 
   // 4. Kirim email "Atur kata sandi" (template recovery). Bila gagal (mis. batas kirim email),
   //    akun tetap jadi dan warga bisa memakai "Lupa kata sandi" di halaman masuk.
-  const pub = createClient(url, anon, { auth: { persistSession: false } });
-  const { error: eErr } = await pub.auth.resetPasswordForEmail(email, { redirectTo: `${site}/atur-sandi` });
+  //    Memakai klien admin: permintaan dengan anon key ditolak saat CAPTCHA Supabase Auth aktif.
+  const { error: eErr } = await admin.auth.resetPasswordForEmail(email, { redirectTo: `${site}/atur-sandi` });
 
   return json({ userId: uid, emailSent: !eErr, emailError: eErr ? (eErr.status === 429 ? 'Batas kirim email tercapai. Minta warga memakai "Lupa kata sandi" nanti.' : eErr.message) : null });
 });

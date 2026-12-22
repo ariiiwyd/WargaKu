@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { BadgeCheck, CircleCheckBig, Eye, EyeOff, HandHeart, MailCheck, ShieldCheck, TriangleAlert, Users, Zap } from 'lucide-react';
 import { usePageEnter, SplitTitle } from '@/motion';
@@ -9,6 +9,7 @@ import { ThemeMenu } from '@/components/layouts/AppLayout';
 import { useAuth } from '@/stores/auth.store';
 import { InstallCard } from '@/components/install/InstallApp';
 import { isUsernameInput } from '@/lib/accounts';
+import { Turnstile, TURNSTILE_START, isTurnstileEnabled, type TurnstileState } from '@/components/ui/Turnstile';
 
 const VALUES = [
   { icon: HandHeart, label: 'Rukun & Peduli' },
@@ -103,6 +104,10 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [botFailed, setBotFailed] = useState(false);
+  const bot = useRef<TurnstileState>(TURNSTILE_START);
+  const onBot = useCallback((s: TurnstileState) => ((bot.current = s), setBotFailed(s.status === 'failed')), []);
+  const [attempt, setAttempt] = useState(0);
 
   if (recovery) return <Navigate to="/atur-sandi" replace />;
   if (status === 'signedIn') return <Navigate to="/" replace />;
@@ -116,8 +121,17 @@ export function LoginPage() {
     if (mode === 'forgot' && isUsernameInput(email.trim())) return setError('Akun dengan username tidak bisa mengatur ulang lewat email. Minta Ketua RT membuatkan kata sandi baru.');
     clearNotice();
     setBusy(true);
-    const err = mode === 'login' ? await signIn(email, password) : await sendReset(email);
+    // Pemeriksaan biasanya selesai 1–2 detik; tunggu sebentar bila tombol ditekan lebih cepat.
+    for (let i = 0; isTurnstileEnabled && bot.current.status === 'checking' && i < 50; i++) await new Promise((r) => setTimeout(r, 100));
+    if (isTurnstileEnabled && bot.current.status === 'checking') {
+      setBusy(false);
+      return setError('Pemeriksaan anti-bot belum selesai. Centang kotaknya bila diminta, lalu coba lagi.');
+    }
+    // Bila Turnstile gagal dimuat, kirim tanpa token: server yang memutuskan boleh atau tidak.
+    const token = bot.current.token ?? undefined;
+    const err = mode === 'login' ? await signIn(email, password, token) : await sendReset(email, token);
     setBusy(false);
+    setAttempt((n) => n + 1); // token hanya berlaku sekali
     if (err) return setError(err);
     if (mode === 'forgot') setMode('sent');
   };
@@ -169,6 +183,13 @@ export function LoginPage() {
                 <PasswordInput id="pw" autoComplete="current-password" value={password} disabled={unconfigured}
                   onChange={(e) => (setPassword(e.target.value), setError(''))} aria-invalid={!!error} />
               </Field>
+            ) : null}
+            {!unconfigured ? <Turnstile attempt={attempt} onChange={onBot} /> : null}
+            {botFailed && !error ? (
+              <Notice tone="warn">
+                Pemeriksaan anti-bot tidak dapat dimuat. Periksa koneksi internet atau matikan pemblokir iklan, lalu{' '}
+                <button type="button" onClick={() => setAttempt((n) => n + 1)} className="font-semibold underline">coba lagi</button>.
+              </Notice>
             ) : null}
             {error ? <Notice tone="danger">{error}</Notice> : null}
             <Button type="submit" size="lg" className="mt-1 w-full" loading={busy} disabled={unconfigured}>

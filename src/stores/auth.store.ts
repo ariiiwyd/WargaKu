@@ -21,13 +21,14 @@ interface AuthState {
   /** Pesan untuk halaman masuk, mis. alasan keluar otomatis */
   notice: string | null;
   init: () => void;
-  signIn: (email: string, password: string) => Promise<string | null>;
+  /** captchaToken: token anti-bot dari Turnstile, diperiksa Supabase Auth di server */
+  signIn: (email: string, password: string, captchaToken?: string) => Promise<string | null>;
   /** reason diisi bila keluar bukan atas permintaan pengguna (tampil di halaman masuk) */
   signOut: (reason?: string) => Promise<void>;
   /** Cabut sesi akun ini di semua perangkat lain; perangkat ini tetap masuk. */
   signOutOthers: () => Promise<string | null>;
   clearNotice: () => void;
-  sendReset: (email: string) => Promise<string | null>;
+  sendReset: (email: string, captchaToken?: string) => Promise<string | null>;
   setPassword: (password: string) => Promise<string | null>;
   clearRecovery: () => void;
 }
@@ -69,10 +70,10 @@ export const useAuth = create<AuthState>()((set) => ({
     });
   },
 
-  signIn: async (email, password) => {
+  signIn: async (email, password, captchaToken) => {
     if (!supabase) return 'Aplikasi belum terhubung ke Supabase.';
     // Isian tanpa "@" adalah username → alamat internal akun username.
-    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(email), password });
+    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(email), password, options: { captchaToken } });
     if (!error) (markActive(), set({ notice: null }));
     return error ? friendlyError(error) : null;
   },
@@ -95,9 +96,9 @@ export const useAuth = create<AuthState>()((set) => ({
 
   clearNotice: () => set({ notice: null }),
 
-  sendReset: async (email) => {
+  sendReset: async (email, captchaToken) => {
     if (!supabase) return 'Aplikasi belum terhubung ke Supabase.';
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/atur-sandi` });
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/atur-sandi`, captchaToken });
     return error ? friendlyError(error) : null;
   },
 

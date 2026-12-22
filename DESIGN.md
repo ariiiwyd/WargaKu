@@ -278,6 +278,7 @@ Sudut membulat yang ramah, konsisten bertingkat: kecil untuk kontrol, sedang unt
 - **Style:** tinggi 44px, sudut 12px, garis hairline, latar putih, label 13px semibold di atas, petunjuk 12px di bawah.
 - **Focus:** garis berubah biru + cincin biru 15% selebar 4px.
 - **Error / Disabled:** garis merah + pesan merah di bawah field; disabled berlatar abu lembut. Galat form ditampilkan juga sebagai kotak merah lembut di akhir form.
+- **Pemeriksaan anti-bot:** widget Cloudflare `Turnstile` (`components/ui/Turnstile.tsx`) selebar field, tepat di atas tombol kirim di halaman masuk dan Lupa kata sandi, mengikuti tema aplikasi. Tampilannya milik Cloudflare dan tidak diubah. Bila gagal dimuat, tampil `Notice` oranye dengan tautan "coba lagi".
 - **Pilihan:** segmented `Choice` (kotak 44px, terpilih = garis biru + Biru Embun) untuk 2–4 opsi; `Select` dengan chevron kustom untuk daftar.
 
 ### Navigation

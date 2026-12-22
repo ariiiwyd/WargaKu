@@ -26,6 +26,7 @@ export function friendlyError(e: unknown): string {
   if (code === '23503') return 'Data terkait tidak ditemukan atau berbeda RT.';
   if (code === '23514') return 'Data tidak memenuhi aturan validasi.';
   if (/Failed to fetch|NetworkError|network/i.test(msg)) return 'Tidak ada koneksi internet. Periksa jaringan Anda lalu coba lagi.';
+  if (code === 'captcha_failed' || /captcha/i.test(msg)) return 'Pemeriksaan anti-bot belum berhasil. Muat ulang halaman lalu coba lagi.';
   if (/Invalid login credentials/i.test(msg)) return 'Email atau kata sandi salah.';
   if (/Password should be at least|weak_password|Password should contain/i.test(msg) || code === 'weak_password') return 'Kata sandi minimal 8 karakter dengan kombinasi huruf dan angka.';
   if (/should be different from the old password/i.test(msg)) return 'Kata sandi baru harus berbeda dari kata sandi lama.';
